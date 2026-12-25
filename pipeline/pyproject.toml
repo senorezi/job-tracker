@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "job-tracker-pipeline"
+version = "0.1.0"
+description = "A reusable ETL engine on Postgres, and the Job Tracker's stages that follow companies' careers sites."
+requires-python = ">=3.12"
+dependencies = [
+    "psycopg[binary]>=3.2",
+    "httpx>=0.27",
+    "tzdata",  # time zones on Windows, which has no system database
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+pipeline = "pipeline_app.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

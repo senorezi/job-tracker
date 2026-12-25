@@ -1,0 +1,15 @@
+# Settings and secrets (database passwords, sign-in keys)
+.env*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# Web
+node_modules/
+.next/
+*.tsbuildinfo
