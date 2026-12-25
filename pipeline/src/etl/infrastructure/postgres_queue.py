@@ -114,6 +114,16 @@ class PostgresRunQueue:
             if cursor.rowcount == 0:
                 raise LostLease(f"run {run_id} is no longer held by {worker_id}")
 
+    def restart(self, run_id: int, stage: str) -> bool:
+        with self.conn.transaction():
+            row = self.conn.execute(
+                "UPDATE etl.runs SET stage = %s, state = 'ready', attempts = 0, available_at = now(),"
+                " last_error = NULL WHERE id = %s AND state = 'dead' RETURNING pipeline", (stage, run_id)).fetchone()
+            if row is None:
+                return False
+            self._notify(row[0], stage)
+            return True
+
     def requeue_stuck(self, older_than: timedelta) -> int:
         with self.conn.transaction():
             cursor = self.conn.execute(_REQUEUE_STUCK_SQL, {"older_than": older_than,

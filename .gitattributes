@@ -1,0 +1,3 @@
+# Keep LF everywhere: the server is Linux, and shell scripts break with CRLF.
+* text=auto eol=lf
+*.json -text

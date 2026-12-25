@@ -1,0 +1,30 @@
+{
+  "action": "facetwp_refresh",
+  "data": {
+    "facets": {
+      "jobs_total": [],
+      "search_input": "",
+      "departments": [],
+      "where_you_work": [],
+      "workplace_type": [],
+      "jobs_pager": [],
+      "jobs_sort": [],
+      "jobs_pagination": []
+    },
+    "frozen_facets": {},
+    "http_params": {
+      "get": {},
+      "uri": "positions",
+      "url_vars": [],
+      "lang": "en"
+    },
+    "template": "wp",
+    "extras": {
+      "sort": "default"
+    },
+    "soft_refresh": 0,
+    "is_bfcache": 1,
+    "first_load": 0,
+    "paged": 1
+  }
+}

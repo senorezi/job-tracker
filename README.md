@@ -4,7 +4,7 @@ Follows companies' careers sites. Every morning it records every job each compan
 
 It's a portfolio project, built the way a production data pipeline would be, sized for one server: a reusable ETL engine on Postgres, one worker process per stage, a queue with retries and dead letters, and a run log that the site shows in public.
 
-**Status (2026-12-25):** the engine is built and tested (phase 1). The Job Tracker's stages, the server and the website come next; see [the plan](docs/updates/2026-12-25-job-tracker-plan.md).
+**Status (2026-12-25):** the engine and the Job Tracker's pipeline are built and tested (phases 1 and 2). A live run read all 194 of Airbnb's jobs on 20 pages and all 82 of Dropbox's. The server and the website come next; see [the plan](docs/updates/2026-12-25-job-tracker-plan.md).
 
 ## How it works
 

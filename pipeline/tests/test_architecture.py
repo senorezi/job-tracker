@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-DRIVERS = ["psycopg", "httpx", "sqlite3", "requests", "urllib"]
+# Libraries that do I/O. (urllib.parse is pure string handling, so only urllib.request is listed.)
+DRIVERS = ["psycopg", "httpx", "sqlite3", "requests", "urllib.request", "socket"]
 
 # (package, layer) -> module prefixes it may not import.
 FORBIDDEN = {

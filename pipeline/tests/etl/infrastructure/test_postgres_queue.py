@@ -171,3 +171,24 @@ def test_enqueue_wakes_the_first_stage(connect):
     wakeup = PostgresWakeup(connect(), "toy", "extract")
     PostgresRunQueue(connect()).enqueue("toy", 7, Mode.SCHEDULED, "extract", None)
     assert wakeup.wait(5) is True
+
+
+def test_a_dead_run_can_be_restarted_at_a_stage(connect):
+    conn = connect()
+    queue = PostgresRunQueue(conn)
+    run_id = queue.enqueue("toy", 7, Mode.SCHEDULED, "extract", None)
+    queue.claim("toy", "extract", "w1")
+    queue.complete_stage(run_id, "w1", "transform", {}, T0, T0)
+    queue.claim("toy", "transform", "w1")
+    queue.fail(run_id, "w1", State.DEAD, timedelta(0), "ParseError: changed page")
+
+    assert queue.restart(run_id, "transform") is True
+    stage, state, attempts, later, error, *_ = row(conn, run_id)
+    assert (stage, state, attempts, later, error) == ("transform", "ready", 0, False, None)
+    assert queue.claim("toy", "transform", "w1").id == run_id
+
+
+def test_only_a_dead_run_can_be_restarted(connect):
+    queue = PostgresRunQueue(connect())
+    run_id = queue.enqueue("toy", 7, Mode.SCHEDULED, "extract", None)
+    assert queue.restart(run_id, "extract") is False

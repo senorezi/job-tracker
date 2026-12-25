@@ -8,7 +8,7 @@ Users save searches ("Systems Engineer" at Airbnb). Each search could be sent to
 
 ## Decision
 
-A run fetches a company's whole list once a day. Saved searches are filters over the collected jobs: every word of the query in the title, team or location, ignoring case and accents.
+A run fetches a company's whole list once a day. Saved searches are filters over the collected jobs: every word of the query in the job's title, ignoring case and accents.
 
 ## Consequences
 

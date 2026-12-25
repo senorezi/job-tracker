@@ -31,6 +31,10 @@ class RunQueue(Protocol):
         """Marks the run RETRY (claimable after delay) or DEAD. Raises if the worker no longer
         holds the run."""
 
+    def restart(self, run_id: int, stage: str) -> bool:
+        """Sends a dead run back to `stage`, ready, with its attempts reset (after a fix).
+        Returns False if the run isn't dead."""
+
     def requeue_stuck(self, older_than: timedelta) -> int:
         """Runs left RUNNING longer than older_than (their worker died) count as a failure:
         RETRY, or DEAD when out of retries. Returns how many."""

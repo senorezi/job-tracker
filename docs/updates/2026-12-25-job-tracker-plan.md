@@ -4,9 +4,9 @@ Status (2026-12-25):
 
 | Phase | Status |
 |---|---|
-| 0 (the repository) | **Built locally 2026-12-25,** not yet on GitHub (waiting for you to create the empty repository). See [Phase 0 results](#phase-0-results). |
+| 0 (the repository) | **Built and committed locally 2026-12-25** (`51bdbf6`), not yet on GitHub. See [Phase 0 results](#phase-0-results). |
 | 1 (Postgres and the reusable ETL engine) | **Built 2026-12-25.** 49 tests pass. See [Phase 1 results](#phase-1-results). |
-| 2 (the job tracker's stages, with Airbnb) | **Not started.** |
+| 2 (the job tracker's stages, with Airbnb) | **Built 2026-12-25.** 134 tests pass; a live run read all 194 of Airbnb's jobs. See [Phase 2 results](#phase-2-results). |
 | 3 (on the server: Postgres, workers, the daily schedule, backups) | **Not started.** Needs phase 1 of the [separate sites plan](https://github.com/senorezi/discount-tracker/blob/main/docs/updates/2026-12-25-separate-sites-plan.md). |
 | 4 (the public website: changes, jobs, companies, pipeline) | **Not started.** |
 | 5 (accounts: sign in with Google, saved searches, company requests) | **Not started.** |
@@ -176,7 +176,7 @@ jobs.raw_responses (run_id, page, http_status, body TEXT, sha256, bytes, fetched
 jobs.run_jobs      (run_id, external_id, title, team, location, url)                   -- what one run saw
 jobs.jobs          (company_id, external_id, title, team, location, url,
                     first_seen, last_seen, removed_on, baseline BOOLEAN,
-                    search_text TEXT GENERATED …)      -- lower-cased, accents removed: title, team, location
+                    search_text TEXT GENERATED …)      -- the title, lower-cased, accents removed
 
 -- schema accounts (phase 5): people
 accounts.users     (id, google_sub TEXT UNIQUE, email, name, role,  -- user | owner
@@ -193,8 +193,8 @@ jobs.company_requests (id, user_id, name, careers_url, note,
 
 - **Raw responses are kept,** so a fixed parser can re-read the days it got wrong without asking the site again (`pipeline reparse --run N`). At Airbnb's size, about 1 MB a day, 90 days of a dozen companies stays around 1 GB at most.
 - **`baseline`:** the first run of a newly activated company records what's open without calling it "added". Airbnb starts with 194 open jobs, not 194 new ones.
-- **`search_text` and the match rule:** a saved search matches a job when **every word of the query** appears in its title, team or location, ignoring case and accents. "systems engineer remote" matches "Senior Systems Engineer, Infrastructure · Remote US". The rule lives in one place, the SQL in the website's repository, and its tests list the cases. A `pg_trgm` index keeps it fast if the table grows.
-- **Limits:** 10 saved searches per user, 3 pending company requests per user, queries 2–100 characters.
+- **`search_text` and the match rule** (your choice, 2026-12-25: titles only): a saved search matches a job when **every word of the query** appears in its **title**, in any order, ignoring case and accents. "systems engineer" matches "Senior Systems Engineer, Infrastructure"; "engineer" matches "Engineering Manager" (a word can be the start of a longer one). Team, workplace and location aren't searched; filters for them can come later. The rule lives in one place, the SQL in the website's repository, and its tests list the cases. A `pg_trgm` index keeps it fast if the table grows.
+- **Limits:** **3 saved searches per user** (your choice, 2026-12-25, for now), 3 pending company requests per user, queries 2–100 characters.
 - **Deleting an account** deletes the user, their sessions and their saved searches in one transaction. Their company requests stay, with `user_id` set to null, because the company may already be followed.
 - **Session tokens:** the cookie holds a random 32-byte token, and the database keeps only its SHA-256. A leaked database can't sign anyone in, and deleting the row signs that browser out.
 
@@ -380,6 +380,52 @@ At the end of the phase, running `pipeline schedule jobs` and the three workers 
 | `pipeline/tests/jobtracker/infrastructure/test_postgres_jobs.py` | On the throwaway database: saving and reading each table; `search_text` folds case and accents; retention deletes only old raw responses |
 | `pipeline/tests/jobtracker/test_end_to_end.py` | Scheduler, then the three workers in-process with a mock HTTP transport serving the fixtures: one run ends `done` with baseline rows; a second day without one job marks it removed |
 
+#### Phase 2 results
+
+Built 2026-12-25, tests first. Each test file failed on the missing module before its code was written.
+
+**Built:**
+- **Domain** (`jobtracker/domain/`): `models.py`, `pipeline.py`, `sources/facetwp.py`, `sources/greenhouse.py`, `hosts.py`, `snapshot.py`, `days.py`.
+- **Application:** `ports.py`, `stages.py`, `companies.py`, `runs.py`.
+- **Infrastructure:** `postgres_jobs.py`, `http_client.py`.
+- **Migration:** `migrations/jobs/0001_jobs.sql`.
+- **Engine additions:** `drain` (every waiting run through every stage in one process) and `RunQueue.restart` (a dead run back to a stage).
+- **Commands:** `pipeline drain`, `schedule`, `retention`, `reparse`, and `company add|list|test|activate|pause`.
+
+**Tests:** 134 pass (85 new). New files:
+- `tests/jobtracker/domain/`: `test_facetwp.py` 10, `test_greenhouse.py` 7, `test_hosts.py` 14, `test_snapshot.py` 8;
+- `tests/jobtracker/application/`: `test_stages.py` 11, `test_companies.py` 4, `test_runs.py` 6;
+- `tests/jobtracker/infrastructure/`: `test_postgres_jobs.py` 8, `test_http_client.py` 10;
+- `tests/jobtracker/test_end_to_end.py` 1;
+- `tests/etl/application/test_drain.py` 2.
+
+Also: `test_postgres_queue.py` +2 (restart), `test_cli.py` +2. As in phase 1, the database tests ran on a throwaway PostgreSQL 18.6 cluster in the session's temporary folder, stopped and deleted after.
+
+**Live, 2026-12-25**, on a scratch database in that cluster (dropped after):
+
+| Step | Result |
+|---|---|
+| `pipeline company test 1 --here` (Airbnb, every filter emptied) | **194 jobs on 20 pages, matching the 194 Airbnb reports**, in 53 s |
+| `pipeline company activate 1`, then `schedule jobs` twice | 1 run added, then 0 (the dedupe key) |
+| `pipeline drain jobs` | extract 49,249 ms (20 pages, 2 s apart, 1.29 MB), transform 83 ms, load 96 ms; **194 jobs as the baseline**, 194 `added` events marked baseline |
+| Search text | 48 of the 194 titles contain "engineer" (measured when `search_text` still included team, workplace and location; it's titles only since the same day) |
+| `pipeline company test 2 --here` (Dropbox, Greenhouse) | **82 jobs on 1 page, matching the 82 Dropbox reports** |
+
+The saved responses are in `pipeline/tests/fixtures/`:
+- Airbnb: the 2026-12-24 search's two pages and payload, and page 1 of the unfiltered list (2026-12-25) with its payload;
+- Dropbox: the whole list (2026-12-25).
+
+**Differed from the plan:**
+- **A new table, `jobs.job_events`:** one row per job added, removed, reopened or changed, per day, with the before and after for changes. It keeps each job's full history. The Changes page and users' "new since" become simple reads, instead of being worked out from `first_seen` and `removed_on`, which lose a job's history once it's reopened.
+- **A `workplace` field** ("Live and Work Anywhere", "Hybrid - Be close to an office"). Airbnb shows it on every job. It's stored and shown, but not searched (searches match titles only, your choice the same day).
+- **A count mismatch in transform is dead, not retried.** Retrying transform re-reads the same saved pages and would fail the same way. A list that shifted while it was paged gets a fresh start from the next day's run.
+- **The HTTP client also refuses a host that *resolves* to a private address,** not only a URL with an IP address in it.
+- **`pipeline drain` and `company test --here`** run the stages in one process. Until the server has workers (phase 3), that's how a run is processed on the PC.
+- **`reparse`** is limited to dead runs that got past extract. Re-running load on a finished run would count a day twice.
+- **Re-activating a broken company doesn't start a new baseline:** its next run is compared with the jobs already known. If the site comes back with the same jobs, nothing is reported as new.
+- **Raw responses for Airbnb are 1.3 MB a day,** not about 100 KB: the list is 194 jobs, not 13. 90 days is about 115 MB per company of that size.
+- **Dropbox stays a draft.** Phase 6 adds it through the site, as planned.
+
 ### Phase 3: on the server
 
 At the end of the phase, the server fetches Airbnb every morning. Needs the shared base (separate sites plan, phase 1).
@@ -454,7 +500,7 @@ Anyone with a Google account can sign in.
    - edit or remove it;
    - each search shows its matching open jobs, and the jobs added or removed in the last 30 days.
 
-   At most 10 searches per user. `web/lib/searchInput.ts` holds the rules for the form and the API.
+   At most 3 searches per user. `web/lib/searchInput.ts` holds the rules for the form and the API.
 5. **Request a company** (`/companies`, signed in): name, careers link, an optional note. At most 3 pending. The request's status (Pending, Following since …, Declined) shows on the user's account page.
 6. **Account** (`/account`):
    - the user's email;
@@ -488,8 +534,8 @@ Anyone with a Google account can sign in.
   - signing out everywhere deletes every session;
   - deleting an account removes the user, sessions and searches, and keeps requests anonymized.
 - `web/tests/lib/searchInput.test.ts`.
-- `web/tests/infrastructure/PgSearchMatch.test.ts`: the match rule (every word, any order, case and accents, title, team or location; "engineer" matches "Engineering Manager", "Remote" matches the location).
-- `web/tests/application/searchUseCases.test.ts`: the 11th search is refused; another user's search can't be read, edited or deleted (each query includes the session's user).
+- `web/tests/infrastructure/PgSearchMatch.test.ts`: the match rule (every word, any order, case and accents, titles only; "engineer" matches "Engineering Manager"; a word that's only in the location doesn't match).
+- `web/tests/application/searchUseCases.test.ts`: the 4th search is refused; another user's search can't be read, edited or deleted (each query includes the session's user).
 - `web/tests/api/privateRoutes.test.ts`: every `/api/me*` and `/api/auth/*` route is `private, no-store`, with 401s and 403s.
 - `PgAccounts.test.ts`: the token is stored only as a hash; the `jobs_web` role's grants.
 
@@ -554,13 +600,13 @@ The proof is real data: real companies, real runs with real durations, a real re
 The header shows **Sign in** when signed out. When signed in, it shows the user's first name and a **Sign out** link, and **Admin** for you.
 
 **States and ranges.**
-- **Ranges:** 1–20 companies; 10–300 open jobs each (Airbnb 194, Dropbox 82); 0–20 changes a day; 0–10 searches a user.
+- **Ranges:** 1–20 companies; 10–300 open jobs each (Airbnb 194, Dropbox 82); 0–20 changes a day; 0–3 searches a user.
 - **States to design:**
   - no runs yet;
   - a baseline day, and a day with no changes;
   - a run retrying, a dead run, a broken company;
   - a search with no matches ("No open jobs match yet. We'll show them here when they appear.");
-  - the 10-search limit;
+  - the 3-search limit;
   - a pending, accepted or declined request;
   - a test still running after a minute;
   - a failed test;
@@ -632,5 +678,4 @@ In `discount-tracker`: a pointer from `docs/job-tracker.md` once the notes move.
    & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -c "CREATE ROLE pipeline LOGIN CREATEDB PASSWORD 'choose-one';" -c "CREATE DATABASE jobs OWNER pipeline;"
    ```
    Then put `postgresql://pipeline:<password>@localhost:5432/jobs` in `pipeline/.env` and `web/.env.local` (both gitignored).
-2. **The match rule:** every word of the query, anywhere in the title, team or location. Is that right, or should a search match titles only? "Remote" would then need its own location filter.
-3. **The limits:** 10 saved searches and 3 pending requests per user. Do those work for you?
+Answered 2026-12-25: searches match **titles only**; **3 saved searches** per user for now.

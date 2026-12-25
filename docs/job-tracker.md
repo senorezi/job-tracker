@@ -2,7 +2,15 @@
 
 Follows companies' careers sites: every morning it records every job each company lists, and notices which appeared and which were taken down. Built as a reusable ETL engine on Postgres with a worker per stage. The plan, with every phase: [updates/2026-12-25-job-tracker-plan.md](updates/2026-12-25-job-tracker-plan.md). The first test of Airbnb's careers site: [updates/2026-12-24-airbnb-request-notes.md](updates/2026-12-24-airbnb-request-notes.md). Why things are the way they are: [adr/](adr/README.md).
 
-**What exists now (2026-12-25):** the engine (phase 1): runs, the queue, retries, workers, migrations, logs, and the `pipeline` command. No company is fetched yet; that's phase 2.
+**What exists now (2026-12-25):**
+- **the engine** (phase 1): runs, the queue, retries, workers, migrations and logs;
+- **the Job Tracker's pipeline** (phase 2): FacetWP and Greenhouse sources, the three stages, the `jobs` tables, and the `pipeline` commands to add, test, activate and schedule companies.
+
+Nothing runs on the server yet (phase 3), and there's no website (phase 4).
+
+**Checked live on 2026-12-25**, on a scratch database:
+- **Airbnb:** **194 jobs on 20 pages**, matching the 194 it reports. The test run took 53 seconds; in the scheduled run, extract took 49 s, transform 83 ms and load 96 ms.
+- **Dropbox** (Greenhouse): **82 jobs in one request**.
 
 ## The engine (`pipeline/src/etl/`)
 
@@ -41,6 +49,52 @@ A **pipeline** is a name and an ordered list of stages (`Pipeline("jobs", ("extr
 | `stats` | Numbers the stages report, merged: `{"pages": 20, "parsed": 194, "added": 2}` |
 | `created_at`, `finished_at` | When it was added; when it reached `done` |
 
+## The Job Tracker's pipeline (`pipeline/src/jobtracker/`)
+
+`JOBS = Pipeline("jobs", ("extract", "transform", "load"), test_stops_after="transform")`. A run is one **company** on one day: it fetches the company's **whole** job list, and users' searches filter what was collected ([ADR 0007](adr/0007-fetch-whole-lists-filter-locally.md)).
+
+| Stage | Does | Fails how |
+|---|---|---|
+| **extract** | Checks the company's URL (`hosts.check_url`), requests page 1, reads how many pages there are, requests the rest, then saves every response in `jobs.raw_responses` in one transaction. | A page that isn't HTTP 200, or a network error: **retry**. More than 50 pages, a URL that isn't allowed, or a response over 5 MB: **dead**. A failed page saves nothing (no half snapshots). |
+| **transform** | Parses the saved pages with the company's source kind, counts each job id once, and checks the count against what the site reports. Saves the jobs in `jobs.run_jobs`. | A page that doesn't parse, or a count that doesn't match ("parsed 193 of 194": the list changed while it was paged): **dead**. Retrying the same bytes wouldn't help; tomorrow's run starts over. |
+| **load** | Compares the run's jobs with every job known for the company (`snapshot.compare`), then writes jobs and events in one transaction, dated with the **Eastern** day. | 0 jobs where some were open: the company is marked **broken**, nothing is removed, and the run is **dead**. |
+
+**A test run** (`pipeline company test`) stops after transform, so it never changes `jobs.jobs`. Its result is the run's stats and its `run_jobs`.
+
+**The comparison** (`domain/snapshot.py`):
+- a job not seen before is **added**. On the company's first load, it's the **baseline**: it's recorded as open but not as new.
+- a removed job that's listed again is **reopened**, and keeps its first-seen day;
+- a change of title, team, workplace, location or link is **changed**, with the before and after;
+- an open job not listed is **removed**.
+
+### Source kinds
+
+| Kind | Module | Request | Pages | Reads |
+|---|---|---|---|---|
+| `facetwp` | `domain/sources/facetwp.py` | `POST` the company's URL with its stored payload (an `action: facetwp_refresh` body), `data.paged` = 1, 2, … | `settings.pager.total_pages` | Each `<li class="inner-grid">` in `template`: the spans before the `/positions/<id>/` link are team and workplace, the link is the title, the spans after are the location. Entities are decoded. |
+| `greenhouse` | `domain/sources/greenhouse.py` | `GET https://boards-api.greenhouse.io/v1/boards/<board>/jobs` | one | `jobs[]`: `id`, `title`, `location.name`, `absolute_url`. No team or workplace in this list. Total: `meta.total`. |
+
+A new platform is a new module with `request(company, page)` and `parse(body)`, a line in `domain/sources/__init__.py`, a value in `SourceKind` and in the `source_kind` check of `jobs.companies`, and tests against a saved real response.
+
+### Fetching safely (`domain/hosts.py`, `infrastructure/http_client.py`)
+
+- **URLs:** `https` only, no credentials, no port, no IP address, and a public host name (not `localhost`, `*.internal` and the like). Greenhouse companies must use `boards-api.greenhouse.io/v1/boards/<board>/jobs`. Checked when a company is added and again before every fetch.
+- **Addresses:** the host must resolve only to public addresses, so a public name pointing inside the network is refused.
+- **Politeness:** at least 2 seconds between requests to the same host, a 30-second timeout, at most 5 MB per response, and the User-Agent `Mozilla/5.0 (compatible; job-tracker)`.
+- **Redirects:** never followed. A 3xx fails the page.
+
+### The `jobs` tables (`migrations/jobs/0001_jobs.sql`)
+
+| Table | Holds |
+|---|---|
+| `jobs.companies` | Name, careers page, source kind, URL, payload, status (`draft`, `active`, `paused`, `broken`) with a reason, `updated_at` (when the fetch settings last changed: activating needs a test run newer than this), `activated_at` |
+| `jobs.raw_responses` | Each page a run fetched, as it came: status, body, SHA-256, size. Kept 90 days. Airbnb's 20 pages are 1.3 MB a day. |
+| `jobs.run_jobs` | What a run parsed. A test's result; the load stage's input. Kept 90 days. |
+| `jobs.jobs` | Every job ever seen: the fields, `first_seen`, `last_seen`, `removed_on` (null while open), `baseline`, and `search_text`: the title, lower-cased and without accents (`jobs.fold`, using the `unaccent` extension). Saved searches match titles only. |
+| `jobs.job_events` | What happened to each job and when: `added` (with `baseline`), `removed`, `reopened`, `changed` (with the before and after in `details`). The Changes page and each user's "new since" read this. |
+
+Days are **Eastern** days (`domain/days.py`), whatever the server's clock is set to.
+
 ## Commands
 
 From the repository root on the PC (on the server, the same with `pipeline/.venv/bin/pipeline` from phase 3):
@@ -49,8 +103,24 @@ From the repository root on the PC (on the server, the same with `pipeline/.venv
 # Apply the missing migrations to the jobs database
 .venv\Scripts\pipeline migrate --database jobs
 
-# Run one stage's worker until Ctrl+C (from phase 2, when the jobs pipeline exists)
+# Run one stage's worker until Ctrl+C (the server runs one per stage)
 .venv\Scripts\pipeline worker jobs extract
+
+# Or run every waiting run through every stage in this window, then stop
+.venv\Scripts\pipeline drain jobs
+
+# Companies: add (as a draft), test (a dry run; --here runs it in this window), activate, pause, list
+.venv\Scripts\pipeline company add --name Airbnb --careers-url https://careers.airbnb.com/positions/ --kind facetwp --url https://careers.airbnb.com/positions/ --payload pipeline\tests\fixtures\airbnb\2026-12-25-all-jobs-payload.json
+.venv\Scripts\pipeline company test 1 --here
+.venv\Scripts\pipeline company activate 1
+.venv\Scripts\pipeline company list
+
+# Add today's run for every active company (safe to repeat), and delete what's past 90 days
+.venv\Scripts\pipeline schedule jobs
+.venv\Scripts\pipeline retention jobs
+
+# After fixing a parser: send a dead run back to transform, to re-read its saved pages
+.venv\Scripts\pipeline reparse 12
 
 # The tests (the database tests create and drop a throwaway database)
 cd pipeline; ..\.venv\Scripts\python -m pytest
@@ -73,8 +143,12 @@ Then put `postgresql://pipeline:<password>@localhost:5432/jobs` in `pipeline/.en
 | `pipeline/src/etl/domain/` | domain | `run.py`: `Pipeline`, `Run`, `State`, `Mode`, `PermanentError`, `backoff`, `on_failure` |
 | `pipeline/src/etl/application/` | application | `ports.py` (`RunQueue`, `Wakeup`, `Clock`, `Log`, `StageHandler`), `worker.py`, `schedule.py` |
 | `pipeline/src/etl/infrastructure/` | infrastructure | `postgres_queue.py` (`PostgresRunQueue`, `PostgresWakeup`), `migrate.py`, `logs.py` (`JsonLog`), `clock.py` |
-| `pipeline/src/pipeline_app/` | entry points | `cli.py` (the `pipeline` command), `bootstrap.py` (which pipelines exist and their adapters; `PIPELINES` is empty until phase 2), `settings.py` (database URLs, `DATABASES`) |
+| `pipeline/src/jobtracker/domain/` | domain | `models.py` (`Company`, `SourceKind`, `JobPosting`, `HttpRequest`, `ParsedPage`), `pipeline.py` (`JOBS`), `sources/` (`facetwp.py`, `greenhouse.py`, `errors.py`), `hosts.py`, `snapshot.py`, `days.py` |
+| `pipeline/src/jobtracker/application/` | application | `ports.py` (`JobsRepository`, `HttpClient`, `FetchedPage`, `HttpResponse`, `RunSummary`), `stages.py` (`JobStages`), `companies.py` (checking, scheduling, testing, activating, pausing), `runs.py` (`reparse`) |
+| `pipeline/src/jobtracker/infrastructure/` | infrastructure | `postgres_jobs.py` (`PostgresJobsRepository`), `http_client.py` (`HttpxClient`) |
+| `pipeline/src/pipeline_app/` | entry points | `cli.py` (the `pipeline` command), `bootstrap.py` (`PIPELINES`: which pipelines exist, their database and handlers), `settings.py` (database URLs, `DATABASES`) |
 | `pipeline/migrations/etl/` | schema | `0001_runs.sql`: `etl.runs`, `etl.utc_iso`, the claim and recent-runs indexes |
+| `pipeline/migrations/jobs/` | schema | `0001_jobs.sql`: the tables above, `jobs.fold`, the `unaccent` extension |
 
 `pipeline/tests/test_architecture.py` enforces that imports point inward (domain ← application ← infrastructure ← `pipeline_app`), that domain and application import no database or HTTP library, and that **`etl` never imports `jobtracker`**, so the next ETL project reuses the engine unchanged.
 
@@ -85,8 +159,14 @@ Then put `postgresql://pipeline:<password>@localhost:5432/jobs` in `pipeline/.en
 | `tests/etl/infrastructure/test_postgres_queue.py` | Claiming, dedupe, `SKIP LOCKED` without waiting, 6 threads draining 60 runs with no run claimed twice, completing, lost leases, retry timing, dead runs, stuck runs, notifications |
 | `tests/etl/infrastructure/test_migrate.py` | Order across schemas, misnamed files, applying once, a failing file leaving no trace |
 | `tests/etl/infrastructure/test_logs.py` | JSON lines |
+| `tests/etl/application/test_drain.py` | Every waiting run through every stage; failures left for their retry |
 | `tests/etl/test_engine_end_to_end.py` | A toy pipeline through two real workers on Postgres |
-| `tests/test_cli.py` | `migrate`, missing settings, the `.env` file, unknown pipelines and databases |
+| `tests/jobtracker/domain/test_facetwp.py`, `test_greenhouse.py` | The saved responses in `tests/fixtures/` (Airbnb 2026-12-24 and 2026-12-25, Dropbox 2026-12-25): fields, entities, totals, requests, malformed responses |
+| `tests/jobtracker/domain/test_hosts.py`, `test_snapshot.py` | Allowed and refused URLs; baseline, added, removed, reopened, changed, broken, duplicates |
+| `tests/jobtracker/application/test_stages.py` (with `fakes.py`), `test_companies.py`, `test_runs.py` | Each stage's success and failure cases, the Eastern day; checking, scheduling, testing, activating; reparse |
+| `tests/jobtracker/infrastructure/test_postgres_jobs.py`, `test_http_client.py` | Each table, two days of events, reopening, search text, passing tests, retention; politeness, redirects, the size limit, private addresses, decoding |
+| `tests/jobtracker/test_end_to_end.py` | A test run, activating, a baseline day and a day with a job taken down, through the real stages, repository and HTTP client (with a mock transport) on Postgres |
+| `tests/test_cli.py` | `migrate`, missing settings, the `.env` file, unknown pipelines and databases, adding and listing companies, refusing an unsafe URL |
 
 ## CI
 

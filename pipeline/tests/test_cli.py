@@ -34,3 +34,26 @@ def test_an_unknown_pipeline_is_refused(capsys):
 def test_an_unknown_database_is_refused_by_the_parser():
     with pytest.raises(SystemExit):
         main(["migrate", "--database", "nope"])
+
+
+def test_adding_listing_and_activating_a_company(database_url, monkeypatch, tmp_path, capsys, connect):
+    monkeypatch.setenv("JOBS_DATABASE_URL", database_url)
+    payload = tmp_path / "payload.json"
+    payload.write_text('{"action": "facetwp_refresh", "data": {"paged": 1}}', encoding="utf-8")
+    url = "https://careers.airbnb.com/positions/"
+    assert main(["company", "add", "--name", "Airbnb", "--careers-url", url, "--kind", "facetwp",
+                 "--url", url, "--payload", str(payload)]) == 0
+    assert "as a draft" in capsys.readouterr().out
+    assert main(["company", "list"]) == 0
+    listed = capsys.readouterr().out
+    assert "Airbnb" in listed and "draft" in listed and "0 open" in listed
+    assert main(["company", "activate", "1"]) == 1
+    assert "run a test first" in capsys.readouterr().err
+
+
+def test_an_unsafe_company_url_is_refused_before_it_is_stored(database_url, monkeypatch, capsys, connect):
+    monkeypatch.setenv("JOBS_DATABASE_URL", database_url)
+    assert main(["company", "add", "--name", "X", "--careers-url", "https://x.example.com/", "--kind",
+                 "greenhouse", "--url", "https://10.0.0.1/v1/boards/x/jobs"]) == 1
+    assert "IP address" in capsys.readouterr().err
+    assert connect().execute("SELECT count(*) FROM jobs.companies").fetchone()[0] == 0

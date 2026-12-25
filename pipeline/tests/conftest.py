@@ -71,14 +71,14 @@ def migrated_url(database_url):
     from etl.infrastructure.migrate import migrate
 
     with psycopg.connect(database_url, autocommit=True) as conn:
-        migrate(conn, MIGRATIONS, ["etl"])
+        migrate(conn, MIGRATIONS, ["etl", "jobs", "accounts"])
     return database_url
 
 
 @pytest.fixture
 def connect(migrated_url):
     """Opens autocommit connections to the migrated database and closes them after the test.
-    Each test starts with an empty etl.runs."""
+    Each test starts with empty tables."""
     import psycopg
 
     opened = []
@@ -88,7 +88,7 @@ def connect(migrated_url):
         opened.append(conn)
         return conn
 
-    _connect().execute("TRUNCATE etl.runs RESTART IDENTITY")
+    _connect().execute("TRUNCATE etl.runs, jobs.companies, jobs.jobs RESTART IDENTITY CASCADE")
     yield _connect
     for conn in opened:
         conn.close()

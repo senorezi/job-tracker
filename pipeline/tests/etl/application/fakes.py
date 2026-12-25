@@ -80,6 +80,15 @@ class FakeQueue:
         stored.last_error = error
         stored.locked_by = None
 
+    def restart(self, run_id: int, stage: str) -> bool:
+        stored = self.runs[run_id]
+        if stored.run.state != State.DEAD:
+            return False
+        stored.run = replace(stored.run, stage=stage, state=State.READY, attempts=0)
+        stored.available_after = timedelta(0)
+        stored.last_error = None
+        return True
+
     def requeue_stuck(self, older_than: timedelta) -> int:
         self.requeue_calls += 1
         return 0
