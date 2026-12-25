@@ -51,14 +51,14 @@ def test_a_locked_run_is_skipped_not_waited_for(connect):
         assert queue.claim("toy", "extract", "w2") is None
 
 
-def test_many_workers_claiming_at_once_never_share_a_run(connect):
+def test_many_workers_claiming_at_once_never_share_a_run(connect, migrated_url):
     queue = PostgresRunQueue(connect())
     ids = {queue.enqueue("toy", n, Mode.SCHEDULED, "extract", None) for n in range(60)}
     claimed: list[int] = []
     lock = threading.Lock()
 
     def drain(worker_id):
-        conn = psycopg.connect(connect().info.dsn, autocommit=True)
+        conn = psycopg.connect(migrated_url, autocommit=True)  # not info.dsn: it leaves out the password
         try:
             own = PostgresRunQueue(conn)
             while (run := own.claim("toy", "extract", worker_id)) is not None:
