@@ -2,11 +2,11 @@
 
 Follows companies' careers sites: every morning it records every job each company lists, and notices which appeared and which were taken down. Built as a reusable ETL engine on Postgres with a worker per stage. The plan, with every phase: [updates/2026-12-25-job-tracker-plan.md](updates/2026-12-25-job-tracker-plan.md). The first test of Airbnb's careers site: [updates/2026-12-24-airbnb-request-notes.md](updates/2026-12-24-airbnb-request-notes.md). Why things are the way they are: [adr/](adr/README.md).
 
-**What exists now (2026-12-25):**
+**What exists now (2026-12-26):**
 - **the engine** (phase 1): runs, the queue, retries, workers, migrations and logs;
 - **the Job Tracker's pipeline** (phase 2): FacetWP and Greenhouse sources, the three stages, the `jobs` tables, and the `pipeline` commands to add, test, activate and schedule companies.
 
-The server's files are written but not installed yet (phase 3, see [Server](#server)), and there's no website (phase 4).
+It runs on the server every morning since 2026-12-26 (phase 3, see [Server](#server)), following Airbnb. There's no website yet (phase 4).
 
 **Checked live on 2026-12-25**, on a scratch database:
 - **Airbnb:** **194 jobs on 20 pages**, matching the 194 it reports. The test run took 53 seconds; in the scheduled run, extract took 49 s, transform 83 ms and load 96 ms.
@@ -173,7 +173,7 @@ Then put `postgresql://pipeline:<password>@localhost:5432/jobs` in `pipeline/.en
 
 ## Server
 
-**Not installed yet (2026-12-26): the files below are written and tested on the PC.**
+**Running since 2026-12-26,** following one company, Airbnb.
 
 The pipeline shares one server with the other portfolio projects. The shared base (Caddy's main config, the firewall, swap) is in the `carl-castillo-portfolio` repository's `server/` folder; this repository installs only its own parts. There's no website yet, so nothing here is reachable from outside; its account, database role and Caddy file come in phase 4.
 

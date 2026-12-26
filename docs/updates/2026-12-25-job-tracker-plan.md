@@ -7,7 +7,7 @@ Status (2026-12-25):
 | 0 (the repository) | **Built and committed locally 2026-12-25** (`51bdbf6`), not yet on GitHub. See [Phase 0 results](#phase-0-results). |
 | 1 (Postgres and the reusable ETL engine) | **Built 2026-12-25.** 49 tests pass. See [Phase 1 results](#phase-1-results). |
 | 2 (the job tracker's stages, with Airbnb) | **Built 2026-12-25.** 134 tests pass; a live run read all 194 of Airbnb's jobs. See [Phase 2 results](#phase-2-results). |
-| 3 (on the server: Postgres, workers, the daily schedule, backups) | **Files written and tested on the PC 2026-12-26, not installed yet.** See [Phase 3 results](#phase-3-results). |
+| 3 (on the server: Postgres, workers, the daily schedule, backups) | **On the server since 2026-12-26** (`0f715bd`), following Airbnb. See [Phase 3 results](#phase-3-results). |
 | 4 (the public website: changes, jobs, companies, pipeline) | **Not started.** |
 | 5 (accounts: sign in with Google, saved searches, company requests) | **Not started.** |
 | 6 (your admin: reviewing requests, testing and activating companies) | **Not started.** |
@@ -452,7 +452,7 @@ At the end of the phase, the server fetches Airbnb every morning. Needs the shar
 
 #### Phase 3 results
 
-**Written 2026-12-26, not on the server yet.** How to use it is in the manual, under [Server](../job-tracker.md#server).
+**On the server since 2026-12-26, 2:47 PM Eastern.** How to use it is in the manual, under [Server](../job-tracker.md#server).
 
 Different from the plan above:
 - **Units are named `job-tracker-*`** (`job-tracker-worker@extract`, `job-tracker-schedule`), like the server's other projects, not `pipeline-worker@` and `jobs-schedule`.
@@ -466,7 +466,16 @@ Checked on the PC:
 - on a scratch database made with the server's exact settings: the migrations, search text without accents, a backup that keeps the newest 7, and restoring it into a second database;
 - ShellCheck is clean.
 
-Only the server can show: the Postgres install, the accounts and their permissions, the units, and a real run reaching `done`.
+Checked on the server:
+- `server-setup.sh` twice (the second run changed nothing), then `deploy.sh`: 144 tests in 2.4 s, 2 migrations, three workers running at about 30 MB each. Postgres 18.7 has no network port.
+- Airbnb's test read 194 jobs on 20 pages, matching the site. The first scheduled run reached `done`: extract 46 s, transform 62 ms, load 59 ms; 194 jobs, all marked as the baseline. Scheduling again the same day added no run.
+- The daily check failed while the run was still going ("Airbnb's run 2 is running at extract") and passed when it was done.
+- The backup (504 KB) restored into a scratch database with the same rows and the same checksum over every job.
+- `jobs-backup` can read but not delete or create; `pipeline` can't open the backups or the settings file; another account can't connect at all.
+- After restarting Postgres, all three workers came back by themselves.
+- The other sites answered as before, and nothing else restarted.
+
+Still to see: the first timed backup, schedule and check (2026-12-27).
 
 ### Phase 4: the public website — changes, jobs, companies, pipeline
 

@@ -22,7 +22,7 @@ echo "== install"
 echo "== test"
 (cd pipeline && sudo -u pipeline env PYTHONDONTWRITEBYTECODE=1 \
   'PIPELINE_TEST_DATABASE_URL=postgresql:///jobs?host=/run/postgresql' \
-  ../.venv/bin/python -m pytest -q -p no:cacheprovider)
+  /srv/job-tracker/.venv/bin/python -m pytest -q -p no:cacheprovider)
 
 # The workers stop first (each finishes the run it holds), so old code never meets new
 # tables. If a migration fails they stay stopped: fix it and run this again.
