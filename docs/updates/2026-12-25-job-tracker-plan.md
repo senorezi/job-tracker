@@ -13,7 +13,7 @@ Status (2026-12-25):
 | 6 (your admin: reviewing requests, testing and activating companies) | **Not started.** |
 
 **History.** This plan was first written on 2026-12-25 as "Companies I Follow", a project inside this repository's site, for one owner. The same day it changed twice:
-1. You decided on four separate repositories and sites ([separate sites plan](https://github.com/senorezi/discount-tracker/blob/main/docs/updates/2026-12-25-separate-sites-plan.md)). It's now **Job Tracker**, its own public repository (`job-tracker`) and site (`jobs.ccportfolio.com`).
+1. You decided on four separate repositories and sites ([separate sites plan](https://github.com/senorezi/discount-tracker/blob/main/docs/updates/2026-12-25-separate-sites-plan.md)). It's now **Job Tracker**, its own public repository (`job-tracker`) and site (`jobs.carlcastillo.dev`).
 2. You decided **anyone can create an account** (with Google), save searches, and request companies, which you approve.
 
 The pipeline's engine and stages are unchanged. What a run fetches changed: a company's whole job list, not one search. Searches became per-user filters, and accounts and your admin are new phases. The notes and conversation that led here: [2026-12-24-airbnb-request-notes.md](2026-12-24-airbnb-request-notes.md). Both files were written in `discount-tracker` and moved here in phase 0.
@@ -452,7 +452,7 @@ At the end of the phase, the server fetches Airbnb every morning. Needs the shar
 
 ### Phase 4: the public website — changes, jobs, companies, pipeline
 
-Public and read-only, at `https://jobs.ccportfolio.com`.
+Public and read-only, at `https://jobs.carlcastillo.dev`.
 
 1. **`web/`:** a new Next.js 16 app, with the setup copied from `discount-tracker/web`. A slim top line links back to the portfolio: "A project by Carl Castillo · Portfolio ↗".
 2. **`web/lib/routes.ts`:** every path, with a link test that fails on a hand-written one.
@@ -468,8 +468,8 @@ Public and read-only, at `https://jobs.ccportfolio.com`.
 7. **Pages:** `/` (Changes), `/jobs`, `/companies`, `/pipeline`. See [Design](#design).
 8. **Server:**
    - `deploy/systemd/jobs-web.service`: `next start` on 127.0.0.1:3002, as `jobs-web`, `MemoryMax=512M`, sandboxed, with access to `/run/postgresql`;
-   - `deploy/job-tracker.caddy`: `jobs.ccportfolio.com`, the shared snippets, `reverse_proxy 127.0.0.1:3002`.
-9. **You, in Cloudflare:** the `/api/` cache rule for `jobs.ccportfolio.com`.
+   - `deploy/job-tracker.caddy`: `jobs.carlcastillo.dev`, the shared snippets, `reverse_proxy 127.0.0.1:3002`.
+9. **You, in Cloudflare:** the `/api/` cache rule for `jobs.carlcastillo.dev`.
 
 **Tests (written first):**
 - `web/tests/domain/jobs.test.ts`: grouping across midnight Eastern; the baseline isn't "added"; days open; the wording of every run status;
@@ -485,9 +485,9 @@ Then Impeccable's `critique` on the shell before, and `audit` and `polish` on th
 Anyone with a Google account can sign in.
 
 1. **Google Cloud (you):** a **new Google Cloud project for the Job Tracker**, apart from the Gmail-reading project, because this sign-in faces the public. It needs:
-   - a consent screen, External, **In production**, with the app name "Job Tracker" and home and privacy pages on `jobs.ccportfolio.com`;
+   - a consent screen, External, **In production**, with the app name "Job Tracker" and home and privacy pages on `jobs.carlcastillo.dev`;
    - scopes `openid email profile` only. These are non-sensitive, so Google doesn't review the app.
-   - a web client with `https://jobs.ccportfolio.com/api/auth/google/callback`, plus `http://localhost:3000/…` for the PC.
+   - a web client with `https://jobs.carlcastillo.dev/api/auth/google/callback`, plus `http://localhost:3000/…` for the PC.
 2. **`migrations/accounts/0001_users.sql`, `migrations/jobs/0002_searches.sql`:** the tables above, plus the `jobs_web` grants.
 3. **Sign-in:**
    - `GoogleIdentity.ts` is copied, with PKCE and nonce checks.
