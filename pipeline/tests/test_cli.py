@@ -57,3 +57,19 @@ def test_an_unsafe_company_url_is_refused_before_it_is_stored(database_url, monk
                  "greenhouse", "--url", "https://10.0.0.1/v1/boards/x/jobs"]) == 1
     assert "IP address" in capsys.readouterr().err
     assert connect().execute("SELECT count(*) FROM jobs.companies").fetchone()[0] == 0
+
+
+def test_check_fails_and_says_why_until_todays_run_is_done(database_url, monkeypatch, capsys, connect):
+    monkeypatch.setenv("JOBS_DATABASE_URL", database_url)
+    db = connect()
+    assert main(["check", "jobs"]) == 0
+    assert "nothing to look at" in capsys.readouterr().out
+    db.execute("INSERT INTO jobs.companies (name, careers_url, source_kind, url, status, activated_at)"
+               " VALUES ('Airbnb', 'https://x', 'facetwp', 'https://x', 'active', now() - interval '3 days')")
+    assert main(["check", "jobs"]) == 1
+    assert "Airbnb has no run" in capsys.readouterr().err
+    assert main(["schedule", "jobs"]) == 0
+    assert main(["check", "jobs"]) == 1
+    assert "is ready at extract" in capsys.readouterr().err
+    db.execute("UPDATE etl.runs SET stage = 'done', state = 'done', finished_at = now()")
+    assert main(["check", "jobs"]) == 0

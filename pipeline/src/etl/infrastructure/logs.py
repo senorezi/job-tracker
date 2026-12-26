@@ -1,5 +1,5 @@
 """Structured logs: one JSON object per line on stdout, which journald keeps on the server
-(journalctl -u 'pipeline-worker@*' -o cat | jq)."""
+(journalctl -u 'job-tracker-worker@*' -o cat | jq)."""
 
 import json
 import sys

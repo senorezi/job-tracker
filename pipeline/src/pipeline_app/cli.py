@@ -4,6 +4,7 @@
   pipeline worker jobs extract            run one stage's worker until stopped (SIGTERM, Ctrl+C)
   pipeline drain jobs                     run every waiting run through every stage, here, then stop
   pipeline schedule jobs                  add today's run for every active company (safe to repeat)
+  pipeline check jobs                     fail, and say why, if a company's run for today isn't done
   pipeline retention jobs [--days 90]     delete saved pages and parsed jobs older than that
   pipeline reparse RUN                    send a dead run back to transform, after a parser fix
   pipeline company list
@@ -35,6 +36,7 @@ from jobtracker.application.companies import (
     request_company_test,
     schedule_jobs,
 )
+from jobtracker.application.health import day_problems
 from jobtracker.application.runs import RunActionError, reparse
 from jobtracker.domain.days import eastern_day
 from jobtracker.domain.hosts import HostNotAllowed
@@ -88,6 +90,17 @@ def _schedule(args) -> int:
     added = schedule_jobs(PostgresRunQueue(conn), PostgresJobsRepository(conn), day)
     print(f"{day}: added {added} run(s)")
     return 0
+
+
+def _check(args) -> int:
+    registered(args.pipeline)
+    day = eastern_day(SystemClock().now())
+    problems = day_problems(PostgresJobsRepository(_jobs_conn()), day)
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    if not problems:
+        print(f"{day}: nothing to look at")
+    return 1 if problems else 0
 
 
 def _retention(args) -> int:
@@ -181,7 +194,8 @@ def parser() -> argparse.ArgumentParser:
     w.set_defaults(run=_worker)
 
     for name, handler, text in [("drain", _drain, "run every waiting run through every stage, here"),
-                                ("schedule", _schedule, "add today's run for every active company")]:
+                                ("schedule", _schedule, "add today's run for every active company"),
+                                ("check", _check, "fail if a company's run for today isn't done")]:
         cmd = sub.add_parser(name, help=text)
         cmd.add_argument("pipeline")
         cmd.set_defaults(run=handler)

@@ -134,3 +134,20 @@ def test_retention_deletes_only_old_pages_and_parsed_jobs(repo, airbnb, connect)
     assert repo.delete_older_than(90) == (1, 1)
     assert repo.raw_pages(old) == [] and repo.raw_pages(new) != []
     assert repo.run_jobs(new) == [posting(1)]
+
+
+def test_the_daily_check_reads_active_and_broken_companies_and_a_run_by_its_key(repo, airbnb, connect):
+    assert repo.watched_companies() == []  # a draft isn't watched
+    repo.set_status(airbnb, CompanyStatus.ACTIVE)
+    [watched] = repo.watched_companies()
+    assert (watched.id, watched.name, watched.status) == (airbnb, "Airbnb", CompanyStatus.ACTIVE)
+    assert watched.activated_at is not None
+    repo.set_status(airbnb, CompanyStatus.BROKEN, "0 jobs")
+    assert [(w.status, w.status_reason) for w in repo.watched_companies()] == [(CompanyStatus.BROKEN, "0 jobs")]
+    repo.set_status(airbnb, CompanyStatus.PAUSED)
+    assert repo.watched_companies() == []
+
+    key = f"jobs:{airbnb}:2026-12-25"
+    assert repo.run_for_key(key) is None
+    run_id = PostgresRunQueue(connect()).enqueue("jobs", airbnb, Mode.SCHEDULED, "extract", key)
+    assert (repo.run_for_key(key).id, repo.run_for_key(key).state) == (run_id, "ready")

@@ -1,0 +1,10 @@
+# 3:50 AM Eastern, after the other projects' backups and before the 7:30 runs.
+[Unit]
+Description=Job Tracker: nightly database backup
+
+[Timer]
+OnCalendar=*-*-* 03:50:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

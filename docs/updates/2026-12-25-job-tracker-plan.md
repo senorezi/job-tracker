@@ -7,7 +7,7 @@ Status (2026-12-25):
 | 0 (the repository) | **Built and committed locally 2026-12-25** (`51bdbf6`), not yet on GitHub. See [Phase 0 results](#phase-0-results). |
 | 1 (Postgres and the reusable ETL engine) | **Built 2026-12-25.** 49 tests pass. See [Phase 1 results](#phase-1-results). |
 | 2 (the job tracker's stages, with Airbnb) | **Built 2026-12-25.** 134 tests pass; a live run read all 194 of Airbnb's jobs. See [Phase 2 results](#phase-2-results). |
-| 3 (on the server: Postgres, workers, the daily schedule, backups) | **Not started.** Needs phase 1 of the [separate sites plan](https://github.com/senorezi/discount-tracker/blob/main/docs/updates/2026-12-25-separate-sites-plan.md). |
+| 3 (on the server: Postgres, workers, the daily schedule, backups) | **Files written and tested on the PC 2026-12-26, not installed yet.** See [Phase 3 results](#phase-3-results). |
 | 4 (the public website: changes, jobs, companies, pipeline) | **Not started.** |
 | 5 (accounts: sign in with Google, saved searches, company requests) | **Not started.** |
 | 6 (your admin: reviewing requests, testing and activating companies) | **Not started.** |
@@ -449,6 +449,24 @@ At the end of the phase, the server fetches Airbnb every morning. Needs the shar
 - a run reaching `done`;
 - the journal's JSON lines;
 - restoring the backup into a scratch database.
+
+#### Phase 3 results
+
+**Written 2026-12-26, not on the server yet.** How to use it is in the manual, under [Server](../job-tracker.md#server).
+
+Different from the plan above:
+- **Units are named `job-tracker-*`** (`job-tracker-worker@extract`, `job-tracker-schedule`), like the server's other projects, not `pipeline-worker@` and `jobs-schedule`.
+- **Backups run as their own account, `jobs-backup`,** which can read every table and change none, instead of as `pipeline`. The workers can't touch the backups.
+- **The dead-run check is its own command and timer** (`pipeline check jobs`, 9:30 AM). It runs two hours after the schedule, when the retries are over, and also catches a run that never started, a run still waiting and a broken company.
+- **The website's account, role, settings and Caddy file wait for phase 4,** since there's nothing to serve yet.
+- **`pipeline` may create databases,** because `deploy.sh` runs the tests on the server in a throwaway one.
+
+Checked on the PC:
+- 144 tests pass (10 new, for the check);
+- on a scratch database made with the server's exact settings: the migrations, search text without accents, a backup that keeps the newest 7, and restoring it into a second database;
+- ShellCheck is clean.
+
+Only the server can show: the Postgres install, the accounts and their permissions, the units, and a real run reaching `done`.
 
 ### Phase 4: the public website — changes, jobs, companies, pipeline
 

@@ -1,0 +1,26 @@
+# The morning's work: adds today's run for every active company (the workers wake up and
+# take it from there), then deletes saved pages past 90 days. Safe to repeat: a company
+# gets one scheduled run a day.
+# By hand: sudo systemctl start job-tracker-schedule
+[Unit]
+Description=Job Tracker: add today's runs
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=pipeline
+Group=pipeline
+WorkingDirectory=/srv/job-tracker
+EnvironmentFile=/etc/job-tracker/pipeline.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/job-tracker/.venv/bin/pipeline schedule jobs
+ExecStart=/srv/job-tracker/.venv/bin/pipeline retention jobs
+
+# Tells healthchecks.io whether this succeeded (if HEALTHCHECK_SCHEDULE_URL is set).
+ExecStopPost=/srv/job-tracker/scripts/healthcheck-ping.sh HEALTHCHECK_SCHEDULE_URL
+
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true

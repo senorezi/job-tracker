@@ -1,0 +1,41 @@
+# One worker per stage: job-tracker-worker@extract, @transform and @load. Each waits for
+# runs at its stage, handles one at a time and wakes the next stage, all through Postgres.
+# Logs: journalctl -u 'job-tracker-worker@*' -o cat   (one JSON line per stage per run)
+[Unit]
+Description=Job Tracker pipeline: %i worker
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pipeline
+Group=pipeline
+WorkingDirectory=/srv/job-tracker
+EnvironmentFile=/etc/job-tracker/pipeline.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/job-tracker/.venv/bin/pipeline worker jobs %i
+# Also when Postgres restarts: the worker loses its connection, stops, and starts again.
+Restart=always
+RestartSec=5
+# On stop, a worker finishes the run it holds. A longer one is cut off, and another
+# worker picks it up after 15 minutes.
+TimeoutStopSec=3min
+MemoryMax=256M
+
+# Sandboxing: nothing on disk is writable; the worker's only output is the database.
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LockPersonality=true
+# The pipeline already refuses private addresses; this makes systemd refuse them too.
+IPAddressDeny=link-local multicast 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7
+
+[Install]
+WantedBy=multi-user.target

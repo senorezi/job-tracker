@@ -3,7 +3,7 @@
 from dataclasses import replace
 from datetime import date
 
-from jobtracker.application.ports import FetchedPage, HttpResponse, RunSummary
+from jobtracker.application.ports import FetchedPage, HttpResponse, RunSummary, WatchedCompany
 from jobtracker.domain.models import Company, CompanyStatus, HttpRequest, JobPosting
 from jobtracker.domain.snapshot import Diff, KnownJob
 
@@ -36,6 +36,8 @@ class FakeJobsRepository:
         self.applied: list[tuple[int, int, date, Diff]] = []
         self.passing_tests: set[int] = set()
         self.runs: dict[int, RunSummary] = {}
+        self.runs_by_key: dict[str, RunSummary] = {}
+        self.watched: list[WatchedCompany] = []
 
     def company(self, company_id: int) -> Company:
         return self.companies[company_id]
@@ -72,6 +74,12 @@ class FakeJobsRepository:
 
     def run(self, run_id: int) -> RunSummary | None:
         return self.runs.get(run_id)
+
+    def run_for_key(self, dedupe_key: str) -> RunSummary | None:
+        return self.runs_by_key.get(dedupe_key)
+
+    def watched_companies(self) -> list[WatchedCompany]:
+        return self.watched
 
     def has_passing_test(self, company_id: int) -> bool:
         return company_id in self.passing_tests

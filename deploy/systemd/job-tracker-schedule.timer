@@ -1,0 +1,11 @@
+# Daily at 7:30 AM Eastern (follows daylight saving). Persistent: a morning missed while
+# the server was off happens as soon as it's back.
+[Unit]
+Description=Job Tracker: daily schedule
+
+[Timer]
+OnCalendar=*-*-* 07:30:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

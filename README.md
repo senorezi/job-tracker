@@ -10,7 +10,7 @@ It's a portfolio project, built the way a production data pipeline would be, siz
 
 ```mermaid
 flowchart LR
-    T["jobs-schedule.timer<br/>7:30 AM Eastern"] -->|one run per company| Q[("etl.runs<br/>Postgres")]
+    T["job-tracker-schedule.timer<br/>7:30 AM Eastern"] -->|one run per company| Q[("etl.runs<br/>Postgres")]
     Q -->|claim| E["extract worker<br/>fetch every page"]
     E -->|NOTIFY| Q
     Q -->|claim| X["transform worker<br/>parse, check the count"]
@@ -37,6 +37,7 @@ The reasoning behind each choice is in [the decision records](docs/adr/README.md
 | `pipeline/src/pipeline_app/` | The `pipeline` command and the composition root |
 | `pipeline/migrations/` | SQL migrations, one folder per schema |
 | `web/` | The website (phase 4) |
+| `deploy/`, `scripts/` | The server: systemd units, and the setup, deploy and backup scripts |
 | `docs/` | [The manual](docs/job-tracker.md), [decision records](docs/adr/README.md), [plans](docs/updates/) |
 
 ## Run the tests

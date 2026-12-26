@@ -1,0 +1,10 @@
+# 9:30 AM Eastern, two hours after the runs start: time for every retry of a stage
+# (1, 5 and 25 minutes). Not Persistent: after an outage the late runs need that time too.
+[Unit]
+Description=Job Tracker: daily check
+
+[Timer]
+OnCalendar=*-*-* 09:30:00 America/New_York
+
+[Install]
+WantedBy=timers.target

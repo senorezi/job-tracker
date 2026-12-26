@@ -8,11 +8,12 @@ from typing import Any
 import psycopg
 from psycopg.types.json import Jsonb
 
-from jobtracker.application.ports import FetchedPage, RunSummary
+from jobtracker.application.ports import FetchedPage, RunSummary, WatchedCompany
 from jobtracker.domain.models import Company, CompanyStatus, JobPosting, SourceKind
 from jobtracker.domain.snapshot import Diff, KnownJob
 
 _COMPANY_COLUMNS = "id, name, careers_url, source_kind, url, payload, status"
+_RUN_COLUMNS = "id, mode, stage, state, attempts, last_error, stats"
 _POSTING_COLUMNS = "external_id, title, team, workplace, location, url"
 
 
@@ -75,6 +76,11 @@ class PostgresJobsRepository:
         return [r[0] for r in self.conn.execute(
             "SELECT id FROM jobs.companies WHERE status = 'active' ORDER BY id")]
 
+    def watched_companies(self) -> list[WatchedCompany]:
+        return [WatchedCompany(r[0], r[1], CompanyStatus(r[2]), r[3], r[4]) for r in self.conn.execute(
+            "SELECT id, name, status, status_reason, activated_at FROM jobs.companies"
+            " WHERE status IN ('active', 'broken') ORDER BY name")]
+
     def set_status(self, company_id: int, status: CompanyStatus, reason: str | None = None) -> None:
         cursor = self.conn.execute(
             "UPDATE jobs.companies SET status = %s, status_reason = %s,"
@@ -120,8 +126,12 @@ class PostgresJobsRepository:
 
     def run(self, run_id: int) -> RunSummary | None:
         row = self.conn.execute(
-            "SELECT id, mode, stage, state, attempts, last_error, stats FROM etl.runs"
-            " WHERE id = %s AND pipeline = 'jobs'", (run_id,)).fetchone()
+            f"SELECT {_RUN_COLUMNS} FROM etl.runs WHERE id = %s AND pipeline = 'jobs'", (run_id,)).fetchone()
+        return RunSummary(*row) if row else None
+
+    def run_for_key(self, dedupe_key: str) -> RunSummary | None:
+        row = self.conn.execute(
+            f"SELECT {_RUN_COLUMNS} FROM etl.runs WHERE dedupe_key = %s", (dedupe_key,)).fetchone()
         return RunSummary(*row) if row else None
 
     # Jobs

@@ -1,7 +1,7 @@
 """What the Job Tracker's stages need from the outside world."""
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Protocol
 
 from jobtracker.domain.models import Company, CompanyStatus, HttpRequest, JobPosting
@@ -30,6 +30,16 @@ class RunSummary:
     attempts: int
     last_error: str | None
     stats: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class WatchedCompany:
+    """A company the daily check looks at: one that's active or broken."""
+    id: int
+    name: str
+    status: CompanyStatus
+    status_reason: str | None
+    activated_at: datetime | None
 
 
 class HttpClient(Protocol):
@@ -61,6 +71,12 @@ class JobsRepository(Protocol):
     def set_status(self, company_id: int, status: CompanyStatus, reason: str | None = None) -> None: ...
 
     def run(self, run_id: int) -> RunSummary | None: ...
+
+    def run_for_key(self, dedupe_key: str) -> RunSummary | None:
+        """The scheduled run with this key (etl.application.schedule.daily_key), if it was added."""
+
+    def watched_companies(self) -> list[WatchedCompany]:
+        """The active and broken companies, by name."""
 
     def has_passing_test(self, company_id: int) -> bool:
         """Whether a test run of the company finished since it was last changed."""

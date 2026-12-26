@@ -6,7 +6,7 @@ Follows companies' careers sites: every morning it records every job each compan
 - **the engine** (phase 1): runs, the queue, retries, workers, migrations and logs;
 - **the Job Tracker's pipeline** (phase 2): FacetWP and Greenhouse sources, the three stages, the `jobs` tables, and the `pipeline` commands to add, test, activate and schedule companies.
 
-Nothing runs on the server yet (phase 3), and there's no website (phase 4).
+The server's files are written but not installed yet (phase 3, see [Server](#server)), and there's no website (phase 4).
 
 **Checked live on 2026-12-25**, on a scratch database:
 - **Airbnb:** **194 jobs on 20 pages**, matching the 194 it reports. The test run took 53 seconds; in the scheduled run, extract took 49 s, transform 83 ms and load 96 ms.
@@ -97,7 +97,7 @@ Days are **Eastern** days (`domain/days.py`), whatever the server's clock is set
 
 ## Commands
 
-From the repository root on the PC (on the server, the same with `pipeline/.venv/bin/pipeline` from phase 3):
+From the repository root on the PC (on the server, `/srv/job-tracker/scripts/pipeline.sh` followed by the same words):
 
 ```powershell
 # Apply the missing migrations to the jobs database
@@ -118,6 +118,9 @@ From the repository root on the PC (on the server, the same with `pipeline/.venv
 # Add today's run for every active company (safe to repeat), and delete what's past 90 days
 .venv\Scripts\pipeline schedule jobs
 .venv\Scripts\pipeline retention jobs
+
+# Did today's runs finish? Fails, and says why, if not
+.venv\Scripts\pipeline check jobs
 
 # After fixing a parser: send a dead run back to transform, to re-read its saved pages
 .venv\Scripts\pipeline reparse 12
@@ -144,7 +147,7 @@ Then put `postgresql://pipeline:<password>@localhost:5432/jobs` in `pipeline/.en
 | `pipeline/src/etl/application/` | application | `ports.py` (`RunQueue`, `Wakeup`, `Clock`, `Log`, `StageHandler`), `worker.py`, `schedule.py` |
 | `pipeline/src/etl/infrastructure/` | infrastructure | `postgres_queue.py` (`PostgresRunQueue`, `PostgresWakeup`), `migrate.py`, `logs.py` (`JsonLog`), `clock.py` |
 | `pipeline/src/jobtracker/domain/` | domain | `models.py` (`Company`, `SourceKind`, `JobPosting`, `HttpRequest`, `ParsedPage`), `pipeline.py` (`JOBS`), `sources/` (`facetwp.py`, `greenhouse.py`, `errors.py`), `hosts.py`, `snapshot.py`, `days.py` |
-| `pipeline/src/jobtracker/application/` | application | `ports.py` (`JobsRepository`, `HttpClient`, `FetchedPage`, `HttpResponse`, `RunSummary`), `stages.py` (`JobStages`), `companies.py` (checking, scheduling, testing, activating, pausing), `runs.py` (`reparse`) |
+| `pipeline/src/jobtracker/application/` | application | `ports.py` (`JobsRepository`, `HttpClient`, `FetchedPage`, `HttpResponse`, `RunSummary`), `stages.py` (`JobStages`), `companies.py` (checking, scheduling, testing, activating, pausing), `health.py` (`day_problems`, the daily check), `runs.py` (`reparse`) |
 | `pipeline/src/jobtracker/infrastructure/` | infrastructure | `postgres_jobs.py` (`PostgresJobsRepository`), `http_client.py` (`HttpxClient`) |
 | `pipeline/src/pipeline_app/` | entry points | `cli.py` (the `pipeline` command), `bootstrap.py` (`PIPELINES`: which pipelines exist, their database and handlers), `settings.py` (database URLs, `DATABASES`) |
 | `pipeline/migrations/etl/` | schema | `0001_runs.sql`: `etl.runs`, `etl.utc_iso`, the claim and recent-runs indexes |
@@ -163,11 +166,60 @@ Then put `postgresql://pipeline:<password>@localhost:5432/jobs` in `pipeline/.en
 | `tests/etl/test_engine_end_to_end.py` | A toy pipeline through two real workers on Postgres |
 | `tests/jobtracker/domain/test_facetwp.py`, `test_greenhouse.py` | The saved responses in `tests/fixtures/` (Airbnb 2026-12-24 and 2026-12-25, Dropbox 2026-12-25): fields, entities, totals, requests, malformed responses |
 | `tests/jobtracker/domain/test_hosts.py`, `test_snapshot.py` | Allowed and refused URLs; baseline, added, removed, reopened, changed, broken, duplicates |
-| `tests/jobtracker/application/test_stages.py` (with `fakes.py`), `test_companies.py`, `test_runs.py` | Each stage's success and failure cases, the Eastern day; checking, scheduling, testing, activating; reparse |
+| `tests/jobtracker/application/test_stages.py` (with `fakes.py`), `test_companies.py`, `test_health.py`, `test_runs.py` | Each stage's success and failure cases, the Eastern day; checking, scheduling, testing, activating; the daily check; reparse |
 | `tests/jobtracker/infrastructure/test_postgres_jobs.py`, `test_http_client.py` | Each table, two days of events, reopening, search text, passing tests, retention; politeness, redirects, the size limit, private addresses, decoding |
 | `tests/jobtracker/test_end_to_end.py` | A test run, activating, a baseline day and a day with a job taken down, through the real stages, repository and HTTP client (with a mock transport) on Postgres |
-| `tests/test_cli.py` | `migrate`, missing settings, the `.env` file, unknown pipelines and databases, adding and listing companies, refusing an unsafe URL |
+| `tests/test_cli.py` | `migrate`, missing settings, the `.env` file, unknown pipelines and databases, adding and listing companies, refusing an unsafe URL, `check` |
+
+## Server
+
+**Not installed yet (2026-12-26): the files below are written and tested on the PC.**
+
+The pipeline shares one server with the other portfolio projects. The shared base (Caddy's main config, the firewall, swap) is in the `carl-castillo-portfolio` repository's `server/` folder; this repository installs only its own parts. There's no website yet, so nothing here is reachable from outside; its account, database role and Caddy file come in phase 4.
+
+| What | Where |
+|---|---|
+| Code | `/srv/job-tracker`, owned by `deploy`; Python packages in `/srv/job-tracker/.venv` |
+| Database | `jobs`, on Ubuntu's Postgres, which has **no network port** (`listen_addresses = ''`). Each account connects over the local socket as the role of the same name, so there are no database passwords. The database uses Postgres's own `C.UTF-8` locale, so an Ubuntu upgrade can't change how text sorts under its indexes. |
+| Workers | `job-tracker-worker@extract`, `@transform`, `@load`: always running, as `pipeline`, at most 256 MB each, with nothing on disk writable |
+| Daily schedule | `job-tracker-schedule.timer`, **7:30 AM Eastern**: adds the day's runs, then deletes saved pages past 90 days |
+| Daily check | `job-tracker-check.timer`, **9:30 AM Eastern**: `pipeline check jobs` fails, with the reason, if a company's run for the day isn't done or a company is broken |
+| Backup | `job-tracker-backup.timer`, **3:50 AM Eastern**, as `jobs-backup`, which can read every table and change none; the newest 7 dumps are kept in `/var/lib/job-tracker/backups/`, which only that account can open |
+| Settings | `/etc/job-tracker/`, readable by root only: `pipeline.env` (`JOBS_DATABASE_URL`, `HEALTHCHECK_SCHEDULE_URL`, `HEALTHCHECK_RUNS_URL`), `backup.env` (`HEALTHCHECK_BACKUP_URL`) |
+
+The three `HEALTHCHECK_…` settings are optional healthchecks.io addresses, which email you when a job fails or doesn't run. Without them, a failure shows only in the journal and in `systemctl --failed`.
+
+| To | Run on the server |
+|---|---|
+| Set up, or apply a changed unit or setting | `sudo /srv/job-tracker/scripts/server-setup.sh` (safe to re-run; keeps your settings and data) |
+| Deploy GitHub's `main` | `/srv/job-tracker/scripts/deploy.sh`: installs, tests in a throwaway database, stops the workers, migrates, starts them |
+| Use the `pipeline` command | `/srv/job-tracker/scripts/pipeline.sh company list` |
+| Start today's runs now | `sudo systemctl start job-tracker-schedule` |
+| Check today's runs | `sudo systemctl start job-tracker-check`, then `journalctl -u job-tracker-check -n 5` |
+| Back up now | `sudo systemctl start job-tracker-backup` |
+| Read the workers' logs | `journalctl -u 'job-tracker-worker@*' -o cat` |
+| Look in the database | `sudo -u postgres psql jobs` |
+
+**Restore a backup.** The current database is renamed, not deleted, until you've checked the restored one:
+
+```bash
+sudo systemctl stop job-tracker-worker@{extract,transform,load}
+sudo -u postgres psql -c 'ALTER DATABASE jobs RENAME TO jobs_before_restore'
+sudo /srv/job-tracker/scripts/server-setup.sh            # makes an empty jobs database
+sudo cat /var/lib/job-tracker/backups/jobs-<stamp>.dump | sudo -u postgres pg_restore --exit-on-error --dbname=jobs
+sudo systemctl start job-tracker-worker@{extract,transform,load}
+```
+
+### When the check fails
+
+| It says | Do |
+|---|---|
+| `… is dead at extract: …` | The site didn't answer or refused the request. Tomorrow's run starts over; if it repeats, look at the error. |
+| `… is dead at transform: …` | The page didn't parse, or the count didn't match because the list changed while it was read. Once is normal; if it repeats, the site changed: fix the parser, deploy, then `scripts/pipeline.sh reparse <run>`. |
+| `… is broken: …` | The site listed 0 jobs where some were open. Look at the careers page, fix the company, then test and activate it again. |
+| `… is ready at …` | The workers aren't running: `systemctl status 'job-tracker-worker@*'`. |
+| `… has no run for …` | The schedule didn't run: `journalctl -u job-tracker-schedule`. |
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request: a Postgres 18 service container, then the pipeline's tests. The website's checks join it in phase 4.
+`.github/workflows/ci.yml` runs on every push and pull request: a Postgres 18 service container, then the pipeline's tests; and ShellCheck on `scripts/`. The website's checks join it in phase 4.

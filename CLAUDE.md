@@ -8,7 +8,7 @@ Follows companies' careers sites daily, records every job, and shows what appear
 
 - `pipeline/`: Python. `src/etl/` is the reusable ETL engine (it must never import `jobtracker`); `src/jobtracker/` the Job Tracker's stages and source kinds; `src/pipeline_app/` the `pipeline` command and composition root; `migrations/<schema>/NNNN_name.sql`.
 - `web/` (from phase 4): the Next.js site. It reads and writes the same Postgres database; its repository tests build their database from `pipeline/migrations/`, so a schema change in Python must be matched in `web/`.
-- `deploy/`, `scripts/` (from phase 3): systemd units, the Caddy site file, setup, deploy and backup scripts.
+- `deploy/`, `scripts/`: systemd units, and the setup, deploy and backup scripts (the Caddy site file joins in phase 4). The server's shared base (Caddy's main config, firewall) is in the `carl-castillo-portfolio` repository.
 - `pipeline/.env`, `web/.env.local`: database URLs and sign-in secrets. Private and gitignored; never print or commit them.
 
 ## Architecture
