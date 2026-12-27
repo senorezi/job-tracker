@@ -26,9 +26,12 @@ echo "== test"
   'PIPELINE_TEST_DATABASE_URL=postgresql:///jobs?host=/run/postgresql' \
   /srv/job-tracker/.venv/bin/python -m pytest -q -p no:cacheprovider)
 
-# The website's tests build their own throwaway database too. That account can't write in
-# this folder, so vitest keeps no cache.
-(cd web && sudo -u pipeline env 'PIPELINE_TEST_DATABASE_URL=postgresql:///jobs?host=/run/postgresql&user=pipeline' \
+# The website's tests build their own throwaway database too. That account has no home and
+# can't write in this folder, so vitest keeps no cache, and its token goes in a temporary one.
+vitest_data=$(sudo -u pipeline mktemp -d)
+trap 'sudo -u pipeline rm -rf -- "$vitest_data"' EXIT
+(cd web && sudo -u pipeline env "XDG_DATA_HOME=$vitest_data" \
+  'PIPELINE_TEST_DATABASE_URL=postgresql:///jobs?host=/run/postgresql&user=pipeline' \
   node node_modules/vitest/vitest.mjs run --reporter=dot --configLoader=runner --cache=false --fsModuleCache=false)
 
 echo "== build"
