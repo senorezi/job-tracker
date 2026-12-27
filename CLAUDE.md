@@ -7,8 +7,8 @@ Follows companies' careers sites daily, records every job, and shows what appear
 ## Layout
 
 - `pipeline/`: Python. `src/etl/` is the reusable ETL engine (it must never import `jobtracker`); `src/jobtracker/` the Job Tracker's stages and source kinds; `src/pipeline_app/` the `pipeline` command and composition root; `migrations/<schema>/NNNN_name.sql`.
-- `web/` (from phase 4): the Next.js site. It reads and writes the same Postgres database; its repository tests build their database from `pipeline/migrations/`, so a schema change in Python must be matched in `web/`.
-- `deploy/`, `scripts/`: systemd units, and the setup, deploy and backup scripts (the Caddy site file joins in phase 4). The server's shared base (Caddy's main config, firewall) is in the `carl-castillo-portfolio` repository.
+- `web/`: the Next.js 16 site (`core/domain/`, `core/application/`, `infrastructure/`, `app/` with the pages, `composition.ts`). It reads the same Postgres database, and until accounts exist it only reads. Links go through `web/lib/routes.ts`. Its repository tests build their database from `pipeline/migrations/`, so a schema change in Python must be matched in `web/`, and a newly read column or table added to `scripts/web-grants.sql`. Read [web/AGENTS.md](web/AGENTS.md) before writing web code: this Next.js version differs from what you know.
+- `deploy/`, `scripts/`: systemd units, the website's Caddy file, the setup, deploy and backup scripts, and `pull-db.ps1`, which copies the server's database to the PC. The server's shared base (Caddy's main config, firewall) is in the `carl-castillo-portfolio` repository.
 - `pipeline/.env`, `web/.env.local`: database URLs and sign-in secrets. Private and gitignored; never print or commit them.
 
 ## Architecture
@@ -19,16 +19,18 @@ Clean architecture: imports point inward (domain ← application ← infrastruct
 
 ```powershell
 cd pipeline; ..\.venv\Scripts\python -m pytest
+cd web; npm test; npx tsc --noEmit; npm run lint; npm run build   # from a path starting with capital C:
 ```
 
-The database tests need `PIPELINE_TEST_DATABASE_URL` (environment or `pipeline/.env`); they create and drop a throwaway database and fail, not skip, without it.
+Both sides' database tests need `PIPELINE_TEST_DATABASE_URL` (environment or `pipeline/.env`); they create and drop a throwaway database and fail, not skip, without it.
 
 ## Rules
 
+- What a run recorded about a failure can name the server's insides: the website shows only `publicReason()` (`web/core/domain/runs.ts`).
 - Don't start, restart or probe the `web/` dev server. The user runs it.
 - Fetch politely: one request at a time per host, 2 seconds apart, a generic User-Agent with nothing about the user in it. The workers enforce each source kind's allowed hosts; users never supply what the workers fetch.
 - Users' data (emails, searches) is private: every response carrying it is `private, no-store`, and every query on it is scoped to the session's user.
-- For UI changes, use the Impeccable skill on the specific component (critique before, audit and polish after), if it's installed. No live mode, no dev server.
+- For UI changes, use the Impeccable skill on the specific component (critique before, audit and polish after), if it's installed. No live mode, no dev server. Read `PRODUCT.md` and `DESIGN.md` first.
 - When code changes, update the matching section of `docs/job-tracker.md` in the same change, and the plan's results.
 - The repository is public with no license (all rights reserved): don't add a license file.
 - Commit only when asked.

@@ -6,7 +6,9 @@ Follows companies' careers sites: every morning it records every job each compan
 - **the engine** (phase 1): runs, the queue, retries, workers, migrations and logs;
 - **the Job Tracker's pipeline** (phase 2): FacetWP and Greenhouse sources, the three stages, the `jobs` tables, and the `pipeline` commands to add, test, activate and schedule companies.
 
-It runs on the server every morning since 2026-12-26 (phase 3, see [Server](#server)), following Airbnb. There's no website yet (phase 4).
+It runs on the server every morning since 2026-12-26 (phase 3, see [Server](#server)), following Airbnb. 
+
+The **website** (phase 4, see [The website](#the-website-web)) is built and tested on the PC. It isn't on the server yet.
 
 **Checked live on 2026-12-25**, on a scratch database:
 - **Airbnb:** **194 jobs on 20 pages**, matching the 194 it reports. The test run took 53 seconds; in the scheduled run, extract took 49 s, transform 83 ms and load 96 ms.
@@ -95,6 +97,39 @@ A new platform is a new module with `request(company, page)` and `parse(body)`, 
 
 Days are **Eastern** days (`domain/days.py`), whatever the server's clock is set to.
 
+## The website (`web/`)
+
+Next.js 16, public and read-only. Every page is a static shell that loads its data from one API route; only API routes reach the database.
+
+| Page | Shows | API |
+|---|---|---|
+| **Changes** `/` | How the latest check went, then the last 30 days, newest first: jobs added, reopened, changed and removed | `/api/changes?company=` |
+| **Jobs** `/jobs` | Open or removed jobs in a sortable table, by title search and company. The address keeps the filters. | `/api/jobs?q=&company=&removed=1` |
+| **Companies** `/companies` | Each company's open jobs, first day and latest check | `/api/companies` |
+| **Pipeline** `/pipeline` | The latest day stage by stage, the last 14 days' runs, and how it works | `/api/runs` |
+
+Drafts and test runs are never shown.
+
+| Rule | Where | What |
+|---|---|---|
+| Days | `core/domain/dates.ts` | Eastern, like the pipeline's |
+| Grouping changes | `core/domain/jobs.ts` `groupChanges` | Quiet days in a row become one line. A day without a finished run is **Not checked**, not "No changes", and a company whose run failed is named. Today appears once a run has finished or failed. A change of link alone isn't shown. |
+| Days open | `core/domain/jobs.ts` `timeOpen` | Days listed, first and last included. A job from a company's first load shows a minimum ("5+"). A reopened job counts from its first day, gap included. |
+| Matching a search | `infrastructure/postgres/PgJobsRepository.ts` `jobs` | Every word starts a word of the title, in any order, ignoring case and accents: "engineer" finds "Engineering Manager". 2 to 100 characters, and symbols are plain text. Saved searches will use the same query. |
+| Failures in public | `core/domain/runs.ts` `publicReason` | `last_error` can name addresses, files and processes, so only known reasons are told, in fixed words. Anything else is "an unexpected error". A new kind of failure in Python needs a line here to be named. |
+| Links from careers sites | `core/domain/jobs.ts` `httpsOnly` | `https` only; anything else is shown as text |
+| Caching | `app/api/_lib/respond.ts` | Answers `public, max-age=300`; errors `no-store` |
+| The connection | `infrastructure/postgres/pool.ts` | At most 5 connections, read-only transactions, 5 seconds a query. Survives a Postgres restart. |
+
+`tests/architecture.test.ts` enforces that imports point inward, and that only API routes use `composition.ts`. The repository tests build a throwaway database from `pipeline/migrations/`. In CI they run with only the rights in `scripts/web-grants.sql`, so a query that needs more fails there.
+
+**See it on the PC** (copy `web/.env.example` to `web/.env.local` first):
+
+```powershell
+scripts\pull-db.ps1     # replaces the PC's jobs database with a copy of the server's
+cd web; npm run dev     # http://localhost:3000
+```
+
 ## Commands
 
 From the repository root on the PC (on the server, `/srv/job-tracker/scripts/pipeline.sh` followed by the same words):
@@ -175,7 +210,7 @@ Then put `postgresql://pipeline:<password>@localhost:5432/jobs` in `pipeline/.en
 
 **Running since 2026-12-26,** following one company, Airbnb.
 
-The pipeline shares one server with the other portfolio projects. The shared base (Caddy's main config, the firewall, swap) is in the `carl-castillo-portfolio` repository's `server/` folder; this repository installs only its own parts. There's no website yet, so nothing here is reachable from outside; its account, database role and Caddy file come in phase 4.
+The pipeline shares one server with the other portfolio projects. The shared base (Caddy's main config, the firewall, swap) is in the `carl-castillo-portfolio` repository's `server/` folder; this repository installs only its own parts. Until the website is installed, nothing here is reachable from outside.
 
 | What | Where |
 |---|---|
@@ -187,12 +222,21 @@ The pipeline shares one server with the other portfolio projects. The shared bas
 | Backup | `job-tracker-backup.timer`, **3:50 AM Eastern**, as `jobs-backup`, which can read every table and change none; the newest 7 dumps are kept in `/var/lib/job-tracker/backups/`, which only that account can open |
 | Settings | `/etc/job-tracker/`, readable by root only: `pipeline.env` (`JOBS_DATABASE_URL`, `HEALTHCHECK_SCHEDULE_URL`, `HEALTHCHECK_RUNS_URL`), `backup.env` (`HEALTHCHECK_BACKUP_URL`) |
 
+The website's parts are written and wait for their first install:
+
+| What | Where |
+|---|---|
+| Website | `job-tracker-web.service`: `next start` on `127.0.0.1:3002`, as `jobs-web`, at most 512 MB, with nothing on disk writable |
+| Address | `deploy/job-tracker.caddy`, installed to `/etc/caddy/sites/` |
+| Database rights | Role `jobs-web`: read-only. `scripts/web-grants.sql`, applied by every deploy, lists the columns and tables it may read. |
+| Settings | `/etc/job-tracker/web.env`: `JOBS_DATABASE_URL` |
+
 The three `HEALTHCHECK_…` settings are optional healthchecks.io addresses, which email you when a job fails or doesn't run. Without them, a failure shows only in the journal and in `systemctl --failed`.
 
 | To | Run on the server |
 |---|---|
 | Set up, or apply a changed unit or setting | `sudo /srv/job-tracker/scripts/server-setup.sh` (safe to re-run; keeps your settings and data) |
-| Deploy GitHub's `main` | `/srv/job-tracker/scripts/deploy.sh`: installs, tests in a throwaway database, stops the workers, migrates, starts them |
+| Deploy GitHub's `main` | `/srv/job-tracker/scripts/deploy.sh`: installs, tests in a throwaway database, builds the website, stops the workers, migrates, applies the website's rights, starts the workers, restarts the website and checks that it answers |
 | Use the `pipeline` command | `/srv/job-tracker/scripts/pipeline.sh company list` |
 | Start today's runs now | `sudo systemctl start job-tracker-schedule` |
 | Check today's runs | `sudo systemctl start job-tracker-check`, then `journalctl -u job-tracker-check -n 5` |
@@ -222,4 +266,4 @@ sudo systemctl start job-tracker-worker@{extract,transform,load}
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request: a Postgres 18 service container, then the pipeline's tests; and ShellCheck on `scripts/`. The website's checks join it in phase 4.
+`.github/workflows/ci.yml` runs on every push and pull request: a Postgres 18 service container, then the pipeline's tests; the website's tests, type check, lint and build; and ShellCheck on `scripts/`.

@@ -12,6 +12,13 @@ SELECT 'CREATE ROLE "jobs-backup" LOGIN'
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'jobs-backup') \gexec
 GRANT pg_read_all_data TO "jobs-backup";
 
+-- The website. What it may read is in web-grants.sql, once the tables exist; whatever that
+-- says, its transactions are read-only and a query over 5 seconds is cancelled.
+SELECT 'CREATE ROLE "jobs-web" LOGIN CONNECTION LIMIT 10'
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'jobs-web') \gexec
+ALTER ROLE "jobs-web" SET default_transaction_read_only = on;
+ALTER ROLE "jobs-web" SET statement_timeout = '5s';
+
 -- Postgres's own C.UTF-8, not the operating system's: an Ubuntu upgrade can change how the
 -- system sorts text, which would corrupt the indexes on text columns.
 SELECT $$CREATE DATABASE jobs OWNER pipeline TEMPLATE template0 ENCODING 'UTF8'
@@ -20,4 +27,4 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'jobs') \gexec
 
 -- Only the accounts named here may connect.
 REVOKE ALL ON DATABASE jobs FROM PUBLIC;
-GRANT CONNECT ON DATABASE jobs TO "jobs-backup";
+GRANT CONNECT ON DATABASE jobs TO "jobs-backup", "jobs-web";

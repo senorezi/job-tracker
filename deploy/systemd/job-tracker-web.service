@@ -1,0 +1,32 @@
+# The website: `next start` on 127.0.0.1:3002, behind Caddy.
+# Runs as `jobs-web`, which can read the tables the pages show and write nothing: not the
+# database (scripts/web-grants.sql), not a file.
+[Unit]
+Description=Job Tracker website (Next.js)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=jobs-web
+Group=jobs-web
+WorkingDirectory=/srv/job-tracker/web
+EnvironmentFile=/etc/job-tracker/web.env
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3002
+Restart=on-failure
+RestartSec=5
+MemoryMax=512M
+
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

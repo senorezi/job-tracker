@@ -8,7 +8,7 @@ Status (2026-12-25):
 | 1 (Postgres and the reusable ETL engine) | **Built 2026-12-25.** 49 tests pass. See [Phase 1 results](#phase-1-results). |
 | 2 (the job tracker's stages, with Airbnb) | **Built 2026-12-25.** 134 tests pass; a live run read all 194 of Airbnb's jobs. See [Phase 2 results](#phase-2-results). |
 | 3 (on the server: Postgres, workers, the daily schedule, backups) | **On the server since 2026-12-26** (`0f715bd`), following Airbnb. See [Phase 3 results](#phase-3-results). |
-| 4 (the public website: changes, jobs, companies, pipeline) | **Not started.** |
+| 4 (the public website: changes, jobs, companies, pipeline) | **Built on the PC 2026-12-26, not on the server yet.** See [Phase 4 results](#phase-4-results). |
 | 5 (accounts: sign in with Google, saved searches, company requests) | **Not started.** |
 | 6 (your admin: reviewing requests, testing and activating companies) | **Not started.** |
 
@@ -506,6 +506,29 @@ Public and read-only, at `https://jobs.carlcastillo.dev`.
 - `web/tests/architecture.test.ts`, `routes.test.ts`, `links.test.ts`.
 
 Then Impeccable's `critique` on the shell before, and `audit` and `polish` on the new components after.
+
+#### Phase 4 results
+
+**Built on the PC on 2026-12-26.** Nothing is installed on the server. How it works is in the manual, under [The website](../job-tracker.md#the-website-web).
+
+Different from the plan above:
+- **A search word must start a word of the title.** "engineer" finds "Engineering Manager"; "gine" finds nothing.
+- **"Not checked" is its own line.** The plan had only "No changes"; a day the server missed isn't one.
+- **Failures are told in fixed words.** The recorded error can hold server addresses and file paths, so it's never published.
+- **The company select appears with the second company.** With one there's nothing to choose.
+- **Title is the Jobs table's first column,** not Company, because the first column is the one that stays in view on a phone.
+- **Removed jobs aren't links:** the posting is gone.
+- **`getPipelineSummary` is part of `getRuns`,** since one page shows both.
+- **The unit is `job-tracker-web`,** like the others, and the role is `jobs-web`, the same name as its account, so no `pg_ident.conf` map is needed. It reads only the columns the pages show.
+- **`scripts/pull-db.ps1`** is new: it copies the server's data to the PC, without the saved pages.
+
+Checked on the PC:
+- 131 web tests (the repository's against a throwaway database built from the pipeline's migrations), 144 pipeline tests, type check, lint, build and ShellCheck pass.
+- The built site against a copy of the server's data (Airbnb, 194 jobs, one run), and against a throwaway database with 20 made-up days: two companies, a failed run, a retried one, days without a check, 35 changes at once, a broken company.
+- In a real browser: searching, sorting, filtering, clearing, losing the connection and trying again, an unknown company, keyboard order, light and dark, and 1280, 390 and 320px wide without sideways scrolling. No console errors.
+- Impeccable's detector found nothing.
+
+Still to see: the website's database rights (CI checks them on the first push, because the PC's role can't create roles), and everything on the server.
 
 ### Phase 5: accounts — sign in with Google, saved searches, company requests
 

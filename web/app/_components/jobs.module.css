@@ -1,0 +1,594 @@
+/* The Job Tracker's pages. Same tokens and sizes as the other portfolio sites ("The Price
+   Ledger" in DESIGN.md): Ledger Paper, Card White cards with hairlines, Ink and Pencil
+   Gray, tabular figures. No series colors: nothing here is a chart. */
+
+.page {
+  max-width: 1120px;
+  margin: 0;
+  padding: 40px 24px 64px;
+}
+
+.header {
+  margin-bottom: 24px;
+}
+
+.title {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.subtitle {
+  margin: 0;
+  max-width: 75ch;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.tabs {
+  display: flex;
+  gap: 24px;
+  margin-top: 16px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs a {
+  padding: 10px 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.tabs a:hover {
+  color: var(--text-primary);
+}
+
+.tabs a[aria-current="page"] {
+  color: var(--text-primary);
+  font-weight: 600;
+  border-bottom-color: var(--text-primary);
+}
+
+.tabs a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+/* How the latest check went */
+.status {
+  margin: 0 0 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+/* Something that needs noticing: Ink and weight, not red (Alert Red is under 4.5:1 as small text) */
+.warning {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.muted {
+  color: var(--text-secondary);
+}
+
+/* Links inside text: Ink and underlined (Ledger Blue is under 4.5:1 as small text) */
+.textLink,
+.method a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--text-secondary);
+  text-underline-offset: 3px;
+}
+
+.textLink:hover,
+.method a:hover {
+  text-decoration-color: currentColor;
+}
+
+/* A job's title: a link that reads as the row's text until you point at it */
+.jobLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.jobLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.textLink:focus-visible,
+.jobLink:focus-visible,
+.method a:focus-visible,
+.method summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.filters:empty {
+  display: none;
+}
+
+.searchLabel,
+.selectLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.input,
+.select {
+  height: 36px;
+  background: var(--surface-1);
+  border: 1px solid var(--text-secondary);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+}
+
+.input {
+  width: 260px;
+  padding: 0 10px;
+}
+
+.input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+.selectLabel {
+  max-width: 100%;
+}
+
+.select {
+  min-width: 0;
+  padding: 0 8px;
+}
+
+.input:focus-visible,
+.select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--hover);
+  border-radius: 8px;
+}
+
+.segmented button {
+  min-height: 32px;
+  padding: 4px 12px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--surface-1);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.segmented button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* A quiet button: field-styled, Wash on hover */
+.button {
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--surface-1);
+  border: 1px solid var(--text-secondary);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .button:hover {
+    background: linear-gradient(var(--hover), var(--hover)) var(--surface-1);
+  }
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.more {
+  margin: 12px 0 8px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card {
+  padding: 20px 20px 12px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.cardTitle {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.cardNote {
+  margin: 0 0 8px;
+  max-width: 75ch;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.empty {
+  margin: 0;
+  padding: 48px 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-align: center;
+}
+
+.empty p {
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+}
+
+/* A failed load: Ink on a Wash tint, with a way to try again */
+.problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 14px 16px;
+  background: var(--hover);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.problem p {
+  margin: 0;
+}
+
+/* Still the last answer while the next one loads */
+.stale {
+  opacity: 0.6;
+}
+
+/* Changes: the day in the ledger's margin, what happened beside it */
+.day {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 0 16px;
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--gridline);
+  font-size: 14px;
+}
+
+.days {
+  margin-top: 12px;
+}
+
+.dayName {
+  margin: 0;
+  padding: 6px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dayLine {
+  margin: 0;
+  padding: 6px 0;
+}
+
+.quiet {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 3fr) minmax(0, 2fr);
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 6px 0;
+}
+
+.entry + .entry {
+  border-top: 1px solid var(--gridline);
+}
+
+.tag {
+  justify-self: start;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.entryTitle {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* What's gone steps back; what's new is what you came for */
+.entry[data-kind="removed"] .entryTitle {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.entryNote,
+.entryWhere {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.entryNote,
+.entryOpen {
+  display: block;
+}
+
+.entryOpen {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tables: the all-stores table's style */
+.tableWrap {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.tableWrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--gridline);
+  text-align: left;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.table th:first-child {
+  padding-left: 0;
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.table .number {
+  text-align: right;
+}
+
+.table thead th {
+  vertical-align: middle;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.table tbody th {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.table .titleCell {
+  min-width: 260px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.table .wordsCell {
+  min-width: 120px;
+  white-space: normal;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font-weight: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sortButton:hover,
+th[aria-sort] .sortButton {
+  color: var(--text-primary);
+}
+
+.sortButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.sortMark {
+  flex-shrink: 0;
+}
+
+/* The pipeline row: four steps as one ledger row, joined by thin arrows */
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 44px;
+  margin: 12px 0 8px;
+  padding: 16px 0 8px;
+  border-top: 1px solid var(--gridline);
+  list-style: none;
+}
+
+.pipeline li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.arrow {
+  position: absolute;
+  top: 27px;
+  left: -36px;
+  color: var(--text-secondary);
+}
+
+.stepName,
+.stepNote {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.stepValue {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.method {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.method summary {
+  padding: 4px 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.method dl {
+  max-width: 75ch;
+  margin: 12px 0;
+}
+
+.method dt {
+  margin-top: 12px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.method dd {
+  margin: 2px 0 0;
+}
+
+.method p {
+  margin: 12px 0 4px;
+}
+
+@media (max-width: 720px) {
+  .day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A quiet day still fits on one line */
+  .quiet {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .entry {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+
+  .entryWhere {
+    grid-column: 2;
+  }
+
+  .searchLabel {
+    flex: 1 1 100%;
+  }
+
+  .input {
+    flex: 1;
+    width: 0;
+    font-size: 16px; /* smaller, and a phone zooms the page in when you tap it */
+  }
+
+  .pipeline {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .pipeline li {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr) minmax(0, 1.4fr);
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .arrow {
+    top: -18px;
+    left: 0;
+    transform: rotate(90deg);
+  }
+
+  /* The first column stays in view while the table scrolls sideways */
+  .table th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface-1);
+  }
+
+  .table .titleCell {
+    min-width: 168px;
+    max-width: 168px;
+  }
+}
