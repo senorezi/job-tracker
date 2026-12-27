@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { JobList, JobRow } from "@/core/application/jobsUseCases";
 import { count, formatDay, formatTimeOpen } from "@/lib/format";
 import { firstDirection, sortJobs, type JobSortKey, type SortDirection } from "@/lib/jobsTable";
-import { jobsApi, jobsHref, type JobsView as View } from "@/lib/routes";
+import { jobsApi, jobsHref, searchesHref, type JobsView as View } from "@/lib/routes";
 import { companyIdOf, MAX_QUERY, searchable } from "@/lib/search";
+import { useAccount } from "./AccountProvider";
 import styles from "./jobs.module.css";
 import { CompanySelect, JobTitle, Waiting } from "./parts";
 import { useJson } from "./useJson";
@@ -128,6 +130,7 @@ function JobsTable({ list }: { list: JobList }) {
 /** /jobs: open or removed jobs, by title and company. The address keeps the view. */
 export default function JobsView() {
   const params = useSearchParams();
+  const { me } = useAccount();
   const [typed, setTyped] = useState(() => params.get("q") ?? "");
   const [query, setQuery] = useState(() => searchable(typed));
   const [companyId, setCompanyId] = useState(() => companyIdOf(params.get("company")));
@@ -146,7 +149,8 @@ export default function JobsView() {
     window.history.replaceState(null, "", href);
   }, [href]);
 
-  const { body: list, error, missing, loading, retry } = useJson<JobList>(jobsApi(view));
+  const { body: list, error, status, loading, retry } = useJson<JobList>(jobsApi(view));
+  const missing = status === 404; // the company in the address isn't followed
   const filtered = query !== "" || companyId !== null;
 
   const clear = () => {
@@ -179,6 +183,12 @@ export default function JobsView() {
           </button>
         </div>
         <CompanySelect companies={list?.companies ?? []} value={companyId} onChange={setCompanyId} />
+        {/* Signed out, it leads to signing in and then back to the search. */}
+        {me?.signIn && query !== "" && !removed && (
+          <Link href={searchesHref(view)} className={styles.action}>
+            Save this search
+          </Link>
+        )}
       </form>
 
       {!list || error ? (

@@ -12,8 +12,8 @@ SELECT 'CREATE ROLE "jobs-backup" LOGIN'
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'jobs-backup') \gexec
 GRANT pg_read_all_data TO "jobs-backup";
 
--- The website. What it may read is in web-grants.sql, once the tables exist; whatever that
--- says, its transactions are read-only and a query over 5 seconds is cancelled.
+-- The website. What it may read and write is in web-grants.sql, once the tables exist. Its
+-- transactions are read-only unless they say otherwise, and a query over 5 seconds is cancelled.
 SELECT 'CREATE ROLE "jobs-web" LOGIN CONNECTION LIMIT 10'
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'jobs-web') \gexec
 ALTER ROLE "jobs-web" SET default_transaction_read_only = on;

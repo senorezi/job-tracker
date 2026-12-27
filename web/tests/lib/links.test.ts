@@ -15,7 +15,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 // A string or template literal that starts with a site path: "/" alone, "/?…", "/jobs", "/api/…".
-const HAND_WRITTEN = /["'`](\/["'`?]|\/(jobs|companies|pipeline|api)\b)/;
+const HAND_WRITTEN = /["'`](\/["'`?]|\/(jobs|companies|pipeline|searches|account|sign-in|privacy|api)\b)/;
 
 // Next's typed route props name a route, not a link: LayoutProps<"/">.
 const ROUTE_TYPE = /\b(?:Layout|Page)Props<["'][^"']*["']>/g;

@@ -57,7 +57,7 @@ fi
 sudo systemctl restart job-tracker-web
 answers() {
   local path
-  for path in changes jobs companies runs; do
+  for path in changes jobs companies runs me; do
     curl -fsS -o /dev/null "http://127.0.0.1:3002/api/$path" || return 1
   done
 }

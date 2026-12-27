@@ -9,7 +9,7 @@ web
 ## Users
 
 - **Engineers who interview** (hiring managers, senior engineers), coming from the portfolio. They want to see a real system doing real work, and how it's built.
-- **Job seekers**, from phase 5 on, with an account and saved searches. Every few days they glance at what's new for them.
+- **Job seekers**, with an account and saved searches. Every few days they glance at what's new for them.
 - **The owner**, who reviews company requests and sets companies up (phase 6).
 
 ## Product Purpose
@@ -22,9 +22,10 @@ A careers page shows today's openings. This shows what changed since yesterday, 
 
 ## Operating Context
 
-- Four public pages: **Changes** (`/`), **Jobs** (`/jobs`), **Companies** (`/companies`), **Pipeline** (`/pipeline`). No accounts yet.
+- Four public pages: **Changes** (`/`), **Jobs** (`/jobs`), **Companies** (`/companies`), **Pipeline** (`/pipeline`).
+- With an account (Google sign-in): **My searches** (`/searches`), **Account** (`/account`), and asking for a company on Companies. **Privacy** (`/privacy`) is public.
 - The pipeline runs at 7:30 AM Eastern. One company is followed, Airbnb (194 open jobs on 2026-12-26).
-- Ranges to design for: 1 to 20 companies, 10 to 300 open jobs each, 0 to 20 changes a day.
+- Ranges to design for: 1 to 20 companies, 10 to 300 open jobs each, 0 to 20 changes a day, 0 to 3 searches a person.
 
 ## Capabilities and Constraints
 
@@ -32,6 +33,8 @@ A careers page shows today's openings. This shows what changed since yesterday, 
 - A day without a check is "Not checked", never "No changes". A failed run can't make jobs look closed.
 - Searching matches job titles only: every word must start a word of the title, ignoring case and accents.
 - A removed job isn't linked, because its posting is gone.
+- "New" in a saved search means since the last visit, not since yesterday.
+- A company request is read by the owner. The site never fetches what a visitor typed.
 - Failures are shown in words chosen for the page. What the server recorded isn't published.
 
 ## Brand Commitments
@@ -49,7 +52,7 @@ Real companies, real runs, real durations. No sample data, user counts or testim
 1. **What changed comes first.**
 2. **Say what isn't known.** A missed check, a minimum, a failure: each is said where it matters.
 3. **The pipeline is part of the product.** Its failures are as public as its successes.
-4. **Searches will be private; job postings are public.**
+4. **Searches are private; job postings are public.** The site asks for an account only where it needs one, and deleting it is one button and one confirmation.
 
 ## Accessibility & Inclusion
 

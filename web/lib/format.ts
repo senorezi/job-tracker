@@ -1,6 +1,7 @@
 // How days, times, durations and the status line are written on the site.
 
 import { EASTERN } from "@/core/domain/dates";
+import type { CompanyRequest } from "@/core/domain/accounts";
 import type { TimeOpen } from "@/core/domain/jobs";
 import type { CheckStatus } from "@/core/domain/runs";
 
@@ -52,6 +53,19 @@ export function formatTimeOpen({ days, atLeast }: TimeOpen): string {
 }
 
 const names = new Intl.ListFormat("en-US", { type: "conjunction" });
+
+/** "3 new since your last visit on Dec 27", or null when nothing is. */
+export function newSinceVisit(added: number, lastVisit: string | null, today: string): string | null {
+  if (added === 0 || !lastVisit) return null;
+  return `${added.toLocaleString("en-US")} new since your last visit ${lastVisit === today ? "today" : `on ${formatDay(lastVisit, today)}`}`;
+}
+
+/** What came of a company request. */
+export function requestStatus({ status, followingSince }: Pick<CompanyRequest, "status" | "followingSince">, today: string): string {
+  if (status === "pending") return "Waiting for an answer";
+  if (status === "declined") return "Declined";
+  return followingSince ? `Followed since ${formatDay(followingSince, today)}` : "Accepted, waiting for its first check";
+}
 
 /** How the latest check went. `problem` is what a reader should notice. */
 export function statusLine(status: CheckStatus | null, today: string): { text: string; problem: string | null } {

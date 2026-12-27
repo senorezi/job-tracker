@@ -30,6 +30,11 @@ export type Job = {
   baseline: boolean;
 };
 
+/** The words a search looks for: each must start a word of a job's title. */
+export function wordsOf(query: string): string[] {
+  return query.split(/\s+/).filter(Boolean);
+}
+
 export type EventKind = "added" | "removed" | "reopened" | "changed";
 
 /** One thing that happened to one job. The first load of a company isn't here: it's a Baseline. */

@@ -16,7 +16,7 @@ The repository has these parts, and a feature can touch any of them. Say in the 
 - **The engine** (`pipeline/src/etl/`): runs, the queue, retries, workers, migrations, logs. Reusable by other ETL projects, so it must never import `jobtracker`.
 - **The Job Tracker's pipeline** (`pipeline/src/jobtracker/`): source kinds (one per careers platform), the extract, transform and load stages, scheduling, retention.
 - **The database** (`pipeline/migrations/<schema>/`): schemas `etl`, `jobs`, `accounts`.
-- **The website** (`web/`): public pages; accounts and the owner's admin from phase 5.
+- **The website** (`web/`): public pages, accounts and saved searches; the owner's admin from phase 6.
 - **The server** (`deploy/`, `scripts/`, from phase 3).
 
 There are two stages. **Stage 1 always ends with a written plan and a stop.** Start Stage 2 only after the user approves the plan in a later message.

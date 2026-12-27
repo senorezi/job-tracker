@@ -1,10 +1,35 @@
 import type { Pool } from "pg";
-import type { JobsFilter, JobsRepository } from "../../core/application/ports";
+import type { JobsFilter, JobsRepository, SearchFilter, SearchMatches } from "../../core/application/ports";
 import { EASTERN } from "../../core/domain/dates";
 import { httpsOnly, type Baseline, type Company, type Job, type JobEvent, type Run } from "../../core/domain/jobs";
 
 // Days are cast to text, because the driver would turn a DATE into a moment in the
 // server's own time zone. Ids are cast to int, because it returns BIGINT as text.
+
+const JOB = `
+  j.id::int AS id, j.company_id::int AS "companyId", c.name AS company, j.title, j.team, j.location, j.url,
+  j.first_seen::text AS "firstSeen", j.last_seen::text AS "lastSeen", j.removed_on::text AS "removedOn", j.baseline`;
+
+const EVENT = `
+  e.id::int AS id, e.day::text AS day, e.kind, j.company_id::int AS "companyId", c.name AS company,
+  j.title, j.location, j.url, j.first_seen::text AS "firstSeen", j.baseline AS "openedAtBaseline", e.details`;
+
+/**
+ * The one place that says when a job matches a search: every word starts a word of the
+ * title, in any order, ignoring case and accents. "engineer" finds "Engineering Manager",
+ * and "gine" finds nothing. A word that starts with a symbol ("&") may sit anywhere.
+ * Everything but letters and digits is escaped, so what people type is never a pattern.
+ * `words` names the query's parameter that holds them.
+ */
+const titleHas = (words: "$1" | "$3") => `
+  NOT EXISTS (
+    SELECT 1 FROM unnest(${words}::text[]) AS typed (word), jobs.fold(typed.word) AS folded (word)
+    WHERE j.search_text !~ (
+      CASE WHEN folded.word ~ '^[[:alnum:]]' THEN '(^|[^[:alnum:]])' ELSE '' END
+      || regexp_replace(folded.word, '([^[:alnum:]])', '\\\\\\1', 'g'))
+  )`;
+
+const safeLink = <T extends { url: string }>(row: T) => ({ ...row, url: httpsOnly(row.url) });
 
 /**
  * Reads the pipeline's tables (pipeline/migrations/). Every query has parameters, never
@@ -27,37 +52,54 @@ export class PgJobsRepository implements JobsRepository {
     return rows.map((row) => ({ ...row, careersUrl: httpsOnly(row.careersUrl) }));
   }
 
-  /**
-   * The one place that says when a job matches a search: every word starts a word of the
-   * title, in any order, ignoring case and accents. "engineer" finds "Engineering Manager",
-   * and "gine" finds nothing. A word that starts with a symbol ("&") may sit anywhere.
-   * Everything but letters and digits is escaped, so what people type is never a pattern.
-   */
   async jobs({ removed, words, companyId }: JobsFilter): Promise<Job[]> {
     const { rows } = await this.pool.query<Omit<Job, "url"> & { url: string }>(
-      `SELECT j.id::int AS id, j.company_id::int AS "companyId", c.name AS company, j.title, j.team, j.location, j.url,
-              j.first_seen::text AS "firstSeen", j.last_seen::text AS "lastSeen", j.removed_on::text AS "removedOn",
-              j.baseline
+      `SELECT ${JOB}
        FROM jobs.jobs j JOIN jobs.companies c ON c.id = j.company_id
        WHERE c.status <> 'draft'
          AND (j.removed_on IS NOT NULL) = $1
          AND ($2::int IS NULL OR j.company_id = $2)
-         AND NOT EXISTS (
-           SELECT 1 FROM unnest($3::text[]) AS typed (word), jobs.fold(typed.word) AS folded (word)
-           WHERE j.search_text !~ (
-             CASE WHEN folded.word ~ '^[[:alnum:]]' THEN '(^|[^[:alnum:]])' ELSE '' END
-             || regexp_replace(folded.word, '([^[:alnum:]])', '\\\\\\1', 'g'))
-         )
+         AND ${titleHas("$3")}
        ORDER BY j.title, j.id`,
       [removed, companyId, words],
     );
-    return rows.map((row) => ({ ...row, url: httpsOnly(row.url) }));
+    return rows.map(safeLink);
+  }
+
+  async matching({ words, companyIds, since, newSince }: SearchFilter): Promise<SearchMatches> {
+    const matches = `c.status <> 'draft' AND (cardinality($2::int[]) = 0 OR j.company_id = ANY ($2)) AND ${titleHas("$1")}`;
+    const [open, events] = await Promise.all([
+      this.pool.query<Omit<Job, "url"> & { url: string; isNew: boolean }>(
+        `SELECT ${JOB},
+                EXISTS (SELECT 1 FROM jobs.job_events e
+                        WHERE e.job_id = j.id AND e.kind IN ('added', 'reopened') AND NOT e.baseline
+                          AND e.created_at > $3::timestamptz) AS "isNew"
+         FROM jobs.jobs j JOIN jobs.companies c ON c.id = j.company_id
+         WHERE j.removed_on IS NULL AND ${matches}
+         ORDER BY j.first_seen DESC, j.title, j.id`,
+        [words, companyIds, newSince],
+      ),
+      this.pool.query<Omit<JobEvent, "url"> & { url: string }>(
+        `SELECT ${EVENT}
+         FROM jobs.job_events e
+         JOIN jobs.jobs j ON j.id = e.job_id
+         JOIN jobs.companies c ON c.id = j.company_id
+         WHERE e.day >= $3::date AND NOT e.baseline AND ${matches}
+         ORDER BY e.day DESC, e.id`,
+        [words, companyIds, since],
+      ),
+    ]);
+    let added = 0;
+    const jobs = open.rows.map(({ isNew, ...job }) => {
+      if (isNew) added++;
+      return safeLink(job);
+    });
+    return { open: jobs, events: events.rows.map(safeLink), added };
   }
 
   async events(since: string, companyId: number | null): Promise<JobEvent[]> {
     const { rows } = await this.pool.query<Omit<JobEvent, "url"> & { url: string }>(
-      `SELECT e.id::int AS id, e.day::text AS day, e.kind, j.company_id::int AS "companyId", c.name AS company,
-              j.title, j.location, j.url, j.first_seen::text AS "firstSeen", j.baseline AS "openedAtBaseline", e.details
+      `SELECT ${EVENT}
        FROM jobs.job_events e
        JOIN jobs.jobs j ON j.id = e.job_id
        JOIN jobs.companies c ON c.id = j.company_id
@@ -66,7 +108,7 @@ export class PgJobsRepository implements JobsRepository {
        ORDER BY e.day DESC, e.id`,
       [since, companyId],
     );
-    return rows.map((row) => ({ ...row, url: httpsOnly(row.url) }));
+    return rows.map(safeLink);
   }
 
   async baselines(since: string, companyId: number | null): Promise<Baseline[]> {

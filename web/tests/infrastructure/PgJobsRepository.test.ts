@@ -17,7 +17,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await pool?.end();
   await db?.drop();
-});
+}, 30_000);
 
 beforeEach(async () => {
   await db.client.query("TRUNCATE etl.runs, jobs.companies, jobs.jobs RESTART IDENTITY CASCADE");

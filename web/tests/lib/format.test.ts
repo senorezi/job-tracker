@@ -8,6 +8,8 @@ import {
   formatRange,
   formatTime,
   formatTimeOpen,
+  newSinceVisit,
+  requestStatus,
   statusLine,
 } from "@/lib/format";
 
@@ -102,5 +104,25 @@ describe("statusLine", () => {
       "Checked today at 7:31 AM Eastern · 2 companies · still checking Dropbox",
     );
     expect(statusLine(null, TODAY).text).toBe("The first check hasn’t run yet");
+  });
+});
+
+describe("newSinceVisit", () => {
+  it("names the visit it counts from, and says nothing when there's nothing new", () => {
+    expect(newSinceVisit(3, "2026-12-27", "2026-12-30")).toBe("3 new since your last visit on Dec 27");
+    expect(newSinceVisit(1, "2026-12-30", "2026-12-30")).toBe("1 new since your last visit today");
+    expect(newSinceVisit(0, "2026-12-27", "2026-12-30")).toBeNull();
+    expect(newSinceVisit(0, null, "2026-12-30")).toBeNull();
+  });
+});
+
+describe("requestStatus", () => {
+  it("says what came of a request", () => {
+    const say = (status: "pending" | "accepted" | "declined", followingSince: string | null = null) =>
+      requestStatus({ status, followingSince }, "2026-12-30");
+    expect(say("pending")).toBe("Waiting for an answer");
+    expect(say("declined")).toBe("Declined");
+    expect(say("accepted")).toBe("Accepted, waiting for its first check");
+    expect(say("accepted", "2026-12-29")).toBe("Followed since Dec 29");
   });
 });

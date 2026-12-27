@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { changesApi, changesHref, decisionUrl, jobsApi, jobsHref, PORTFOLIO_URL } from "@/lib/routes";
+import { changesApi, changesHref, decisionUrl, jobsApi, jobsHref, PORTFOLIO_URL, returnPath, searchesHref, signInHref } from "@/lib/routes";
 
 describe("addresses", () => {
   it("leave out what isn't set", () => {
@@ -20,6 +20,26 @@ describe("addresses", () => {
 
   it("lead back to the portfolio over https", () => {
     expect(PORTFOLIO_URL).toBe("https://carlcastillo.dev");
+  });
+});
+
+describe("coming back after signing in", () => {
+  it("goes to a page of this site, with its filters", () => {
+    for (const path of ["/", "/jobs?q=c%2B%2B&company=1", "/companies", "/account", "/searches?q=sre"]) {
+      expect(returnPath(path)).toBe(path);
+    }
+    expect(signInHref("/jobs?q=sre")).toBe("/sign-in?next=%2Fjobs%3Fq%3Dsre");
+    expect(searchesHref({ query: "sre", companyId: 2 })).toBe("/searches?q=sre&company=2");
+  });
+
+  it("goes to My searches for anything else", () => {
+    for (const bad of [
+      null, "", "jobs", "https://evil.example/", "//evil.example", "/\\evil.example", "/\t/evil.example", "javascript:alert(1)",
+      "/api/auth/sign-out", "/sign-in", "/nope", "/jobs/../api/me", `/jobs?q=${"a".repeat(500)}`,
+    ]) {
+      expect(returnPath(bad), String(bad)).toBe("/searches");
+    }
+    expect(returnPath("/jobs?q=a\r\nSet-Cookie: x")).not.toMatch(/[\r\n ]/);
   });
 });
 

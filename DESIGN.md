@@ -66,6 +66,21 @@ Search field, Open / Removed toggle and company select, 36px tall with a 1px Pen
 ### Quiet button
 Card White, 1px Pencil Gray border, 8px corners, 36px, Wash on hover: **Show all**, **Clear the filters**, **Try again**.
 
+### Filled button
+Ink with Card White text, 36px, 8px corners: the one action that finishes a form (**Save search**, **Send request**). At most one in a form. Everything else is a quiet button.
+
+### Form
+At most 640px wide, fields 16px apart, each under its 13px Pencil Gray label. Fields share a row while each has 200px. What went wrong is a problem line under the button, and what worked is one sentence in Ink at 500, announced to screen readers.
+
+### Saved search
+A card per search: its words as the title, its companies in 13px Pencil Gray, **Edit** and **Remove** at the right. Then "**2 new** since your last visit", the days with changes as change rows, and the open jobs behind **Show all N open jobs**. Editing, and the question before removing, happen inside the card, never in a dialog.
+
+### Account links
+At the right of the page title: **Sign in**, or "Ada's account" and **Sign out**. The My searches tab comes last, so no other tab moves when it appears.
+
+### Reading page
+Privacy: one card of at most 760px, lines of at most 62ch, 14px at 1.6.
+
 ### Problem line
 A failed load: Ink on a Wash tint with a hairline, what went wrong, and the button that gets you out of it.
 

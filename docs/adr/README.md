@@ -11,3 +11,4 @@ One short file per decision that shapes the system: the context, the decision, a
 | [0005](0005-parsers-in-code-settings-in-data.md) | Parsers in code, settings in data | Accepted 2026-12-25 |
 | [0006](0006-own-repository-per-project.md) | Each portfolio project has its own repository | Accepted 2026-12-25 |
 | [0007](0007-fetch-whole-lists-filter-locally.md) | Fetch each company's whole job list; filter users' searches locally | Accepted 2026-12-25 |
+| [0008](0008-google-sign-in-sessions-in-postgres.md) | Sign in with Google; sessions in Postgres | Accepted 2026-12-26 |

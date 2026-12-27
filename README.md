@@ -4,7 +4,7 @@ Follows companies' careers sites. Every morning it records every job each compan
 
 It's a portfolio project, built the way a production data pipeline would be, sized for one server: a reusable ETL engine on Postgres, one worker process per stage, a queue with retries and dead letters, and a run log that the site shows in public.
 
-**Status (2026-12-26):** the pipeline runs on the server every morning, following Airbnb (194 open jobs on the first day). The website is live at https://jobs.carlcastillo.dev. Accounts and saved searches come next; see [the plan](docs/updates/2026-12-25-job-tracker-plan.md).
+**Status (2026-12-26):** the pipeline runs on the server every morning, following Airbnb (194 open jobs on the first day). The website is live at https://jobs.carlcastillo.dev. Accounts and saved searches are built, and open once the server has its Google settings; see [the plan](docs/updates/2026-12-25-job-tracker-plan.md).
 
 ## How it works
 
@@ -25,6 +25,7 @@ flowchart LR
 - **Workers** are separate processes, one per stage. They claim work with `FOR UPDATE SKIP LOCKED`, so two never take the same run, and wake each other with `LISTEN`/`NOTIFY`.
 - **Failures** retry after 1, 5 and 25 minutes, then the run is dead (the dead letter) and waits for a person. A worker that dies mid-run counts as a failure.
 - **Searches** are filters over the collected jobs, so a user's search never sends a request to a company's site.
+- **Accounts** use Google, so there are no passwords. Sessions are rows in Postgres that can be ended at any time, and the database holds only a hash of each session's token.
 
 The reasoning behind each choice is in [the decision records](docs/adr/README.md).
 
@@ -36,7 +37,7 @@ The reasoning behind each choice is in [the decision records](docs/adr/README.md
 | `pipeline/src/jobtracker/` | The Job Tracker's stages and source kinds (phase 2) |
 | `pipeline/src/pipeline_app/` | The `pipeline` command and the composition root |
 | `pipeline/migrations/` | SQL migrations, one folder per schema |
-| `web/` | The website (phase 4) |
+| `web/` | The website: the public pages, accounts and saved searches |
 | `deploy/`, `scripts/` | The server: systemd units, and the setup, deploy and backup scripts |
 | `docs/` | [The manual](docs/job-tracker.md), [decision records](docs/adr/README.md), [plans](docs/updates/) |
 

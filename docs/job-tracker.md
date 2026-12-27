@@ -10,6 +10,8 @@ It runs on the server every morning since 2026-12-26 (phase 3, see [Server](#ser
 
 The **website** (phase 4, see [The website](#the-website-web)) is live at https://jobs.carlcastillo.dev since the same day.
 
+**[Accounts](#accounts)** (phase 5) are built: signing in with Google, saved searches and company requests. They stay hidden until the server has its Google settings.
+
 **Checked live on 2026-12-25**, on a scratch database:
 - **Airbnb:** **194 jobs on 20 pages**, matching the 194 it reports. The test run took 53 seconds; in the scheduled run, extract took 49 s, transform 83 ms and load 96 ms.
 - **Dropbox** (Greenhouse): **82 jobs in one request**.
@@ -99,13 +101,13 @@ Days are **Eastern** days (`domain/days.py`), whatever the server's clock is set
 
 ## The website (`web/`)
 
-Next.js 16, public and read-only. Every page is a static shell that loads its data from one API route; only API routes reach the database.
+Next.js 16. Every page is a static shell that loads its data from the API; only API routes reach the database. These pages are public; the ones about a person are under [Accounts](#accounts).
 
 | Page | Shows | API |
 |---|---|---|
 | **Changes** `/` | How the latest check went, then the last 30 days, newest first: jobs added, reopened, changed and removed | `/api/changes?company=` |
 | **Jobs** `/jobs` | Open or removed jobs in a sortable table, by title search and company. The address keeps the filters. | `/api/jobs?q=&company=&removed=1` |
-| **Companies** `/companies` | Each company's open jobs, first day and latest check | `/api/companies` |
+| **Companies** `/companies` | Each company's open jobs, first day and latest check. Signed in: **Request a company**. | `/api/companies` |
 | **Pipeline** `/pipeline` | The latest day stage by stage, the last 14 days' runs, and how it works | `/api/runs` |
 
 Drafts and test runs are never shown.
@@ -115,15 +117,55 @@ Drafts and test runs are never shown.
 | Days | `core/domain/dates.ts` | Eastern, like the pipeline's |
 | Grouping changes | `core/domain/jobs.ts` `groupChanges` | Quiet days in a row become one line. A day without a finished run is **Not checked**, not "No changes", and a company whose run failed is named. Today appears once a run has finished or failed. A change of link alone isn't shown. |
 | Days open | `core/domain/jobs.ts` `timeOpen` | Days listed, first and last included. A job from a company's first load shows a minimum ("5+"). A reopened job counts from its first day, gap included. |
-| Matching a search | `infrastructure/postgres/PgJobsRepository.ts` `jobs` | Every word starts a word of the title, in any order, ignoring case and accents: "engineer" finds "Engineering Manager". 2 to 100 characters, and symbols are plain text. Saved searches will use the same query. |
+| Matching a search | `infrastructure/postgres/PgJobsRepository.ts` `jobs` | Every word starts a word of the title, in any order, ignoring case and accents: "engineer" finds "Engineering Manager". 2 to 100 characters, and symbols are plain text. Saved searches use the same rule (`titleHas`). |
 | Failures in public | `core/domain/runs.ts` `publicReason` | `last_error` can name addresses, files and processes, so only known reasons are told, in fixed words. Anything else is "an unexpected error". A new kind of failure in Python needs a line here to be named. |
 | Links from careers sites | `core/domain/jobs.ts` `httpsOnly` | `https` only; anything else is shown as text |
-| Caching | `app/api/_lib/respond.ts` | Answers `public, max-age=300`; errors `no-store` |
-| The connection | `infrastructure/postgres/pool.ts` | At most 5 connections, read-only transactions, 5 seconds a query. Survives a Postgres restart. |
+| Caching | `app/api/_lib/respond.ts` | Public answers `public, max-age=300`; anything about a person `private, no-store`; errors `no-store` |
+| The connection | `infrastructure/postgres/pool.ts` | At most 5 connections, 5 seconds a query. Transactions are read-only unless the code asks for `writing()`, which only accounts and searches do. Survives a Postgres restart. |
 
 `tests/architecture.test.ts` enforces that imports point inward, and that only API routes use `composition.ts`. The repository tests build a throwaway database from `pipeline/migrations/`. In CI they run with only the rights in `scripts/web-grants.sql`, so a query that needs more fails there.
 
-**See it on the PC** (copy `web/.env.example` to `web/.env.local` first):
+### Accounts
+
+Anyone with a Google account can sign in. There are no passwords. Why it's built this way: [ADR 0008](adr/0008-google-sign-in-sessions-in-postgres.md).
+
+| Page | Shows | API |
+|---|---|---|
+| **Sign in** `/sign-in` | One button to Google, and what went wrong last time. Then back to the page that asked. | `GET /api/auth/google`, `/api/auth/google/callback` |
+| **My searches** `/searches` | Up to 3 saved searches. Each shows its open jobs, how many are new since the last visit, and what the last 30 days added and removed. | `/api/me/searches`: `GET`, `POST`, `PUT ?id=`, `DELETE ?id=` |
+| **Account** `/account` | The email, the companies asked for and their answers, **Sign out everywhere**, **Delete account** | `/api/me`: `GET`, `DELETE`; `/api/me/requests`: `GET`, `POST`; `POST /api/auth/sign-out` |
+| **Privacy** `/privacy` | What's kept, and for how long. Change it when that changes. | none |
+
+| Rule | Where | What |
+|---|---|---|
+| Signing in | `core/application/accounts.ts`, `infrastructure/auth/GoogleIdentity.ts` | Google's code flow with PKCE, a state and a nonce. What this browser started is kept in a signed cookie (`jt_oauth`) for 10 minutes. |
+| Who someone is | `PgAccounts.signIn` | Google's id for the account (`sub`), never the email, which can change. The email and first name are refreshed at each sign-in. |
+| The owner | `OWNER_EMAIL` | That address, verified by Google, gets the role `owner`, set again at each sign-in. The role does nothing until phase 6. |
+| Sessions | `accounts.sessions` | A random 32-byte token in the cookie `jt_session` (30 days, `HttpOnly`, `SameSite=Lax`, `Secure` on https). The database keeps only its SHA-256, so a copy of it can't sign anyone in. Deleting the row signs that browser out. |
+| Private answers | `app/api/_lib/person.ts` `asPerson` | 401 without a session, 403 for a write whose `Origin` isn't `SITE_URL`. The person always comes from the session, and every query names them: someone else's search is a 404. `GET /api/me` answers `user: null` to nobody, because every page asks it. |
+| Going back after signing in | `lib/routes.ts` `returnPath` | Only to this site's own pages, whatever the address says |
+| What's new | `PgSearches.visit` | Visits less than an hour apart are one visit, so reloading doesn't clear "new". |
+| Limits | `core/domain/accounts.ts`, `lib/search.ts` | 3 searches; 3 company requests waiting for an answer; a body of at most 10,000 bytes |
+| Company requests | `searchUseCases.ts` `requestCompany` | A name and an `https` link for the owner to read. Nothing is ever fetched from it. Until phase 6, read them with the command below. |
+| Deleting an account | `PgAccounts.deleteUser` | Removes the user, sessions and searches at once. Their company requests stay, without the person or the note. |
+
+The tables: `accounts.users` and `accounts.sessions` (`migrations/accounts/0001_users.sql`), `jobs.saved_searches` and `jobs.company_requests` (`migrations/jobs/0002_searches.sql`).
+
+**Opening sign-in.** Until both Google settings are filled in, nobody sees a way to sign in, and the rest of the site works.
+
+1. In a Google Cloud project of its own: a consent screen (External, In production, the site's home and privacy pages, scopes `openid`, `email` and `profile`) and a web client with the redirect address `https://jobs.carlcastillo.dev/api/auth/google/callback`. For the PC, add `http://localhost:3000/api/auth/google/callback`.
+2. In Cloudflare: a rate limit on `/api/auth/`, and check that any cache rule for `/api/` follows the origin's `Cache-Control`, so private answers are never cached.
+3. On the server, `sudo nano /etc/job-tracker/web.env`: fill in `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `OWNER_EMAIL`, then `sudo systemctl restart job-tracker-web`. On the PC, the same settings go in `web/.env.local`.
+
+Read the company requests that are waiting (on the server):
+
+```bash
+sudo -u postgres psql jobs -c "SELECT id, name, careers_url, note, created_at FROM jobs.company_requests WHERE status = 'pending' ORDER BY id"
+```
+
+### On the PC
+
+Copy `web/.env.example` to `web/.env.local` first:
 
 ```powershell
 scripts\pull-db.ps1     # replaces the PC's jobs database with a copy of the server's
@@ -186,7 +228,8 @@ Then put `postgresql://pipeline:<password>@localhost:5432/jobs` in `pipeline/.en
 | `pipeline/src/jobtracker/infrastructure/` | infrastructure | `postgres_jobs.py` (`PostgresJobsRepository`), `http_client.py` (`HttpxClient`) |
 | `pipeline/src/pipeline_app/` | entry points | `cli.py` (the `pipeline` command), `bootstrap.py` (`PIPELINES`: which pipelines exist, their database and handlers), `settings.py` (database URLs, `DATABASES`) |
 | `pipeline/migrations/etl/` | schema | `0001_runs.sql`: `etl.runs`, `etl.utc_iso`, the claim and recent-runs indexes |
-| `pipeline/migrations/jobs/` | schema | `0001_jobs.sql`: the tables above, `jobs.fold`, the `unaccent` extension |
+| `pipeline/migrations/jobs/` | schema | `0001_jobs.sql`: the tables above, `jobs.fold`, the `unaccent` extension. `0002_searches.sql`: saved searches and company requests |
+| `pipeline/migrations/accounts/` | schema | `0001_users.sql`: users and sessions. The website writes them; the pipeline only creates them. |
 
 `pipeline/tests/test_architecture.py` enforces that imports point inward (domain ← application ← infrastructure ← `pipeline_app`), that domain and application import no database or HTTP library, and that **`etl` never imports `jobtracker`**, so the next ETL project reuses the engine unchanged.
 
@@ -203,6 +246,7 @@ Then put `postgresql://pipeline:<password>@localhost:5432/jobs` in `pipeline/.en
 | `tests/jobtracker/domain/test_hosts.py`, `test_snapshot.py` | Allowed and refused URLs; baseline, added, removed, reopened, changed, broken, duplicates |
 | `tests/jobtracker/application/test_stages.py` (with `fakes.py`), `test_companies.py`, `test_health.py`, `test_runs.py` | Each stage's success and failure cases, the Eastern day; checking, scheduling, testing, activating; the daily check; reparse |
 | `tests/jobtracker/infrastructure/test_postgres_jobs.py`, `test_http_client.py` | Each table, two days of events, reopening, search text, passing tests, retention; politeness, redirects, the size limit, private addresses, decoding |
+| `tests/jobtracker/infrastructure/test_account_tables.py` | What the account and search tables accept, refuse and delete with a user |
 | `tests/jobtracker/test_end_to_end.py` | A test run, activating, a baseline day and a day with a job taken down, through the real stages, repository and HTTP client (with a mock transport) on Postgres |
 | `tests/test_cli.py` | `migrate`, missing settings, the `.env` file, unknown pipelines and databases, adding and listing companies, refusing an unsafe URL, `check` |
 
@@ -219,7 +263,7 @@ The pipeline shares one server with the other portfolio projects. The shared bas
 | Workers | `job-tracker-worker@extract`, `@transform`, `@load`: always running, as `pipeline`, at most 256 MB each, with nothing on disk writable |
 | Daily schedule | `job-tracker-schedule.timer`, **7:30 AM Eastern**: adds the day's runs, then deletes saved pages past 90 days |
 | Daily check | `job-tracker-check.timer`, **9:30 AM Eastern**: `pipeline check jobs` fails, with the reason, if a company's run for the day isn't done or a company is broken |
-| Backup | `job-tracker-backup.timer`, **3:50 AM Eastern**, as `jobs-backup`, which can read every table and change none; the newest 7 dumps are kept in `/var/lib/job-tracker/backups/`, which only that account can open |
+| Backup | `job-tracker-backup.timer`, **3:50 AM Eastern**, as `jobs-backup`, which can read every table and change none; the newest 7 dumps are kept in `/var/lib/job-tracker/backups/`, which only that account can open. They hold users' emails. |
 | Settings | `/etc/job-tracker/`, readable by root only: `pipeline.env` (`JOBS_DATABASE_URL`, `HEALTHCHECK_SCHEDULE_URL`, `HEALTHCHECK_RUNS_URL`), `backup.env` (`HEALTHCHECK_BACKUP_URL`) |
 
 The website's parts:
@@ -228,8 +272,8 @@ The website's parts:
 |---|---|
 | Website | `job-tracker-web.service`: `next start` on `127.0.0.1:3002`, as `jobs-web`, at most 512 MB, with nothing on disk writable |
 | Address | `deploy/job-tracker.caddy`, installed to `/etc/caddy/sites/` |
-| Database rights | Role `jobs-web`: read-only. `scripts/web-grants.sql`, applied by every deploy, lists the columns and tables it may read. |
-| Settings | `/etc/job-tracker/web.env`: `JOBS_DATABASE_URL` |
+| Database rights | Role `jobs-web`: reads what the pipeline collected, and writes only accounts, sessions, saved searches and company requests. `scripts/web-grants.sql`, applied by every deploy, lists each table and column. |
+| Settings | `/etc/job-tracker/web.env`: `JOBS_DATABASE_URL`, `SITE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OWNER_EMAIL`, and `SIGN_IN_SECRET`, which setup makes up. See [Accounts](#accounts). |
 
 The three `HEALTHCHECK_…` settings are optional healthchecks.io addresses, which email you when a job fails or doesn't run. Without them, a failure shows only in the journal and in `systemctl --failed`.
 

@@ -40,6 +40,7 @@ body {
 }
 
 button,
+textarea,
 input {
   font: inherit;
   color: inherit;

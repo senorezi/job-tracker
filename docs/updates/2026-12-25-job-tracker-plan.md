@@ -9,7 +9,7 @@ Status (2026-12-25):
 | 2 (the job tracker's stages, with Airbnb) | **Built 2026-12-25.** 134 tests pass; a live run read all 194 of Airbnb's jobs. See [Phase 2 results](#phase-2-results). |
 | 3 (on the server: Postgres, workers, the daily schedule, backups) | **On the server since 2026-12-26** (`0f715bd`), following Airbnb. See [Phase 3 results](#phase-3-results). |
 | 4 (the public website: changes, jobs, companies, pipeline) | **Live since 2026-12-26** (`9c91da9`), at https://jobs.carlcastillo.dev. See [Phase 4 results](#phase-4-results). |
-| 5 (accounts: sign in with Google, saved searches, company requests) | **Not started.** |
+| 5 (accounts: sign in with Google, saved searches, company requests) | **Built 2026-12-26,** not deployed. 236 web and 153 pipeline tests pass. See [Phase 5 results](#phase-5-results). |
 | 6 (your admin: reviewing requests, testing and activating companies) | **Not started.** |
 
 **History.** This plan was first written on 2026-12-25 as "Companies I Follow", a project inside this repository's site, for one owner. The same day it changed twice:
@@ -596,6 +596,31 @@ Anyone with a Google account can sign in.
 - `web/tests/application/searchUseCases.test.ts`: the 4th search is refused; another user's search can't be read, edited or deleted (each query includes the session's user).
 - `web/tests/api/privateRoutes.test.ts`: every `/api/me*` and `/api/auth/*` route is `private, no-store`, with 401s and 403s.
 - `PgAccounts.test.ts`: the token is stored only as a hash; the `jobs_web` role's grants.
+
+#### Phase 5 results
+
+**Built on 2026-12-26, not deployed yet.** How it works, and how to open sign-in, is in the manual under [Accounts](../job-tracker.md#accounts). The decision is [ADR 0008](../adr/0008-google-sign-in-sessions-in-postgres.md).
+
+Different from the plan above:
+- **Sign-in is hidden until the Google settings exist,** so this can be deployed first and opened later.
+- **`GET /api/me` answers 200 with nobody in it,** not 401, because every page asks it. The other private routes answer 401.
+- **Only the first name is kept.** Sessions have no "last seen" time, because nothing used it.
+- **"New since your last visit"** needed two times on the user (`searches_seen_at`, `new_since`). Visits less than an hour apart count as one.
+- **Deleting an account also erases the note** on its company requests, since the person wrote it.
+- **Each search shows its open jobs in place,** instead of linking to Jobs.
+- **My searches is a tab for everyone** once sign-in is open. Signed out, it explains and offers to sign in.
+- **There's a sign-in page** (`/sign-in`), which says why a sign-in failed and returns to the page that asked.
+- **Files:** the limits are in `lib/search.ts` and the API's checks in `app/api/_lib/params.ts`, not `lib/searchInput.ts`. The match rule is tested in the repositories' tests, not `PgSearchMatch.test.ts`.
+- **`SIGN_IN_SECRET` is made by `server-setup.sh`,** so nobody has to invent or copy it.
+
+New tests: `accounts` (9), `searchUseCases` (7), `PgAccounts` (7), `PgSearches` (11), `GoogleIdentity` (9), `HmacSigner` (4), `privateRoutes` and `cookies` for the website; `test_account_tables.py` (9) for the tables.
+
+Checked on the PC:
+- 236 web tests, 153 pipeline tests, type check, lint, build and ShellCheck pass.
+- The built site in a real browser, with a stand-in for Google and a throwaway database: signing in, cancelling, saving a search from Jobs through sign-in, what's new, editing, removing, the limit of 3, company requests, a session ended elsewhere, a second person who can't see or touch the first one's searches, signing out and deleting an account.
+- Light and dark, and 1280, 390 and 320px wide without sideways scrolling. Impeccable's detector found nothing after its two notes on the privacy page's line length were fixed.
+
+Not checked yet: signing in with the real Google, and the website's new database rights, which only CI and the server test.
 
 ### Phase 6: your admin — reviewing requests, testing and activating companies
 

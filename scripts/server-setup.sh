@@ -68,6 +68,12 @@ setting pipeline.env HEALTHCHECK_SCHEDULE_URL ''
 setting pipeline.env HEALTHCHECK_RUNS_URL ''
 setting backup.env HEALTHCHECK_BACKUP_URL ''
 setting web.env JOBS_DATABASE_URL 'postgresql:///jobs?host=/run/postgresql&user=jobs-web'
+setting web.env SITE_URL 'https://jobs.carlcastillo.dev'
+# Signing in stays off until both Google settings are filled in (docs/job-tracker.md, "Accounts").
+setting web.env GOOGLE_CLIENT_ID ''
+setting web.env GOOGLE_CLIENT_SECRET ''
+setting web.env OWNER_EMAIL ''
+setting web.env SIGN_IN_SECRET "$(openssl rand -hex 32)"
 
 # The workers and the website (started by the first deploy), and the daily schedule, check
 # and backup.

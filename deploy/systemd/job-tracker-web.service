@@ -1,6 +1,6 @@
 # The website: `next start` on 127.0.0.1:3002, behind Caddy.
-# Runs as `jobs-web`, which can read the tables the pages show and write nothing: not the
-# database (scripts/web-grants.sql), not a file.
+# Runs as `jobs-web`, which can write no file, and in the database only accounts and what
+# people ask for (scripts/web-grants.sql), never what the pipeline collected.
 [Unit]
 Description=Job Tracker website (Next.js)
 After=network.target postgresql.service

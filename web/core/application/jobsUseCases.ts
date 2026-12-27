@@ -5,6 +5,7 @@ import {
   groupChanges,
   runDay,
   timeOpen,
+  wordsOf,
   type ChangeDay,
   type Company,
   type Job,
@@ -126,8 +127,7 @@ export function makeJobsUseCases({ repo, clock }: { repo: JobsRepository; clock:
 
     async getJobs({ removed, query, companyId }) {
       const companies = await followed(companyId);
-      const words = query.split(/\s+/).filter(Boolean);
-      const jobs = await repo.jobs({ removed, words, companyId });
+      const jobs = await repo.jobs({ removed, words: wordsOf(query), companyId });
       return { today: today(), removed, companies, jobs: jobs.map((job) => ({ ...job, open: timeOpen(job) })) };
     },
 

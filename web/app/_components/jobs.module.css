@@ -18,6 +18,40 @@
   font-weight: 600;
 }
 
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+
+/* Who's signed in. The height is there from the start, so nothing moves when it's known. */
+.account {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  min-height: 24px;
+}
+
+/* An action written as a link or a word: Ink, underlined, never a color */
+.action {
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: var(--text-secondary);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.action:hover {
+  text-decoration-color: currentColor;
+}
+
 .subtitle {
   margin: 0;
   max-width: 75ch;
@@ -35,6 +69,7 @@
 
 .tabs a {
   padding: 10px 0;
+  white-space: nowrap;
   color: var(--text-secondary);
   font-size: 14px;
   text-decoration: none;
@@ -100,6 +135,8 @@
 }
 
 .textLink:focus-visible,
+.action:focus-visible,
+.openJobs summary:focus-visible,
 .jobLink:focus-visible,
 .method a:focus-visible,
 .method summary:focus-visible {
@@ -217,6 +254,71 @@
   outline-offset: 2px;
 }
 
+.button:disabled,
+.primaryButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* The one filled button of a form */
+.primaryButton {
+  min-height: 36px;
+  padding: 0 16px;
+  background: var(--text-primary);
+  border: 1px solid var(--text-primary);
+  border-radius: 8px;
+  color: var(--surface-1);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* A button's look on a link that leads on */
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 4px 0 12px;
+  padding: 0 16px;
+  background: var(--surface-1);
+  border: 1px solid var(--text-secondary);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* Edit, Remove, Cancel: words until you point at them */
+.quietButton {
+  min-height: 32px;
+  padding: 0 10px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .linkButton:hover {
+    background: linear-gradient(var(--hover), var(--hover)) var(--surface-1);
+  }
+
+  .quietButton:hover {
+    background: var(--hover);
+    color: var(--text-primary);
+  }
+}
+
+.primaryButton:focus-visible,
+.linkButton:focus-visible,
+.quietButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .more {
   margin: 12px 0 8px;
 }
@@ -245,6 +347,265 @@
   max-width: 75ch;
   color: var(--text-secondary);
   font-size: 13px;
+}
+
+/* Sentences in a card, at reading size */
+.cardText {
+  margin: 0 0 12px;
+  max-width: 65ch;
+  text-wrap: pretty;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.email {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.narrow {
+  max-width: 480px;
+}
+
+.cardForm {
+  margin-bottom: 8px;
+}
+
+/* A search's name on the left, what you can do with it on the right */
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cardHead .cardTitle {
+  overflow-wrap: anywhere;
+}
+
+.cardActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The words line up with the search's name and the card's edge; their Wash reaches past both */
+.cardHead .cardActions {
+  margin: -5px -10px 0 0;
+}
+
+.cardHead + .problem {
+  margin: 4px 0 12px;
+}
+
+.editing {
+  margin: 8px 0 16px;
+}
+
+.found {
+  margin: 8px 0 12px;
+  font-size: 14px;
+}
+
+.nothing {
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--gridline);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.openJobs {
+  padding: 8px 0;
+  border-top: 1px solid var(--gridline);
+}
+
+.openJobs summary {
+  width: fit-content;
+  padding: 4px 0;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.jobRow {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 8px 0;
+  font-size: 14px;
+}
+
+.jobRow + .jobRow {
+  border-top: 1px solid var(--gridline);
+}
+
+/* Forms: each field under its label */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 640px;
+  margin: 12px 0 8px;
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* A field on its own line is as tall as it needs: the 200px above is a width */
+.form > .field {
+  flex: none;
+}
+
+.wide {
+  flex-grow: 2;
+}
+
+.fieldLabel {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.fieldHint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.field .input {
+  flex: none;
+  width: 100%;
+}
+
+.field .textarea {
+  height: auto;
+  min-height: 60px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  padding: 0 0 4px;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 14px;
+}
+
+.choice input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--text-primary);
+}
+
+.choice input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.formActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* What went wrong with a form: Ink on a Wash tint, not red */
+.formProblem {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--hover);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.cardTitle + .formProblem {
+  margin-top: 12px;
+}
+
+.form .formProblem {
+  margin: 0;
+}
+
+/* What was just done, for eyes and screen readers */
+.said {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.said:focus {
+  outline: none;
+}
+
+/* There for screen readers to watch, before it has anything to say */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.prose {
+  max-width: 760px;
+  text-wrap: pretty;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.prose p,
+.prose ul {
+  max-width: 62ch;
+  margin: 0 0 8px;
+}
+
+.prose ul {
+  padding-left: 20px;
+}
+
+.prose li {
+  margin: 4px 0;
+}
+
+.prose strong {
+  font-weight: 600;
+}
+
+.prose h3 {
+  margin: 24px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .empty {
@@ -547,8 +908,12 @@ th[aria-sort] .sortButton {
     grid-template-columns: 84px minmax(0, 1fr);
   }
 
-  .entryWhere {
+  .entry .entryWhere {
     grid-column: 2;
+  }
+
+  .jobRow {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .searchLabel {
@@ -590,5 +955,12 @@ th[aria-sort] .sortButton {
   .table .titleCell {
     min-width: 168px;
     max-width: 168px;
+  }
+}
+
+/* All five tabs fit on a phone */
+@media (max-width: 480px) {
+  .tabs {
+    gap: 14px;
   }
 }

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { OWNER } from "@/lib/profile";
-import { CODE_URL, PORTFOLIO_URL } from "@/lib/routes";
+import { CODE_URL, PORTFOLIO_URL, PRIVACY_PAGE } from "@/lib/routes";
+import { AccountProvider } from "./_components/AccountProvider";
 import styles from "./site.module.css";
 import "./globals.css";
 
@@ -28,12 +30,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </a>
         </p>
         <main id="content" tabIndex={-1} className={styles.main}>
-          {children}
+          <AccountProvider>{children}</AccountProvider>
         </main>
         <footer className={styles.footer}>
           <p>
             Jobs as listed on each company&rsquo;s own careers site, once a day. The posting has the current details. Not
-            affiliated with any company shown.
+            affiliated with any company shown.{" "}
+            <Link href={PRIVACY_PAGE} className={styles.footerLink}>
+              Privacy
+            </Link>
           </p>
         </footer>
       </body>

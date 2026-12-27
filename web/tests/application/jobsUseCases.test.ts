@@ -37,6 +37,7 @@ function setup(over: Partial<JobsRepository> = {}) {
       asked.jobs = filter;
       return [JOB];
     },
+    matching: async () => ({ open: [], events: [], added: 0 }),
     events: async (...args) => {
       asked.events = args;
       return [event({ day: "2026-12-29" })];
