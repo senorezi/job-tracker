@@ -6,9 +6,9 @@ Follows companies' careers sites: every morning it records every job each compan
 - **the engine** (phase 1): runs, the queue, retries, workers, migrations and logs;
 - **the Job Tracker's pipeline** (phase 2): FacetWP and Greenhouse sources, the three stages, the `jobs` tables, and the `pipeline` commands to add, test, activate and schedule companies.
 
-It runs on the server every morning since 2026-12-26 (phase 3, see [Server](#server)), following Airbnb. 
+It runs on the server every morning since 2026-12-26 (phase 3, see [Server](#server)), following Airbnb.
 
-The **website** (phase 4, see [The website](#the-website-web)) is built and tested on the PC. It isn't on the server yet.
+The **website** (phase 4, see [The website](#the-website-web)) is live at https://jobs.carlcastillo.dev since the same day.
 
 **Checked live on 2026-12-25**, on a scratch database:
 - **Airbnb:** **194 jobs on 20 pages**, matching the 194 it reports. The test run took 53 seconds; in the scheduled run, extract took 49 s, transform 83 ms and load 96 ms.
@@ -210,7 +210,7 @@ Then put `postgresql://pipeline:<password>@localhost:5432/jobs` in `pipeline/.en
 
 **Running since 2026-12-26,** following one company, Airbnb.
 
-The pipeline shares one server with the other portfolio projects. The shared base (Caddy's main config, the firewall, swap) is in the `carl-castillo-portfolio` repository's `server/` folder; this repository installs only its own parts. Until the website is installed, nothing here is reachable from outside.
+The pipeline shares one server with the other portfolio projects. The shared base (Caddy's main config, the firewall, swap) is in the `carl-castillo-portfolio` repository's `server/` folder; this repository installs only its own parts. Only the website is reachable from outside, through Caddy.
 
 | What | Where |
 |---|---|
@@ -222,7 +222,7 @@ The pipeline shares one server with the other portfolio projects. The shared bas
 | Backup | `job-tracker-backup.timer`, **3:50 AM Eastern**, as `jobs-backup`, which can read every table and change none; the newest 7 dumps are kept in `/var/lib/job-tracker/backups/`, which only that account can open |
 | Settings | `/etc/job-tracker/`, readable by root only: `pipeline.env` (`JOBS_DATABASE_URL`, `HEALTHCHECK_SCHEDULE_URL`, `HEALTHCHECK_RUNS_URL`), `backup.env` (`HEALTHCHECK_BACKUP_URL`) |
 
-The website's parts are written and wait for their first install:
+The website's parts:
 
 | What | Where |
 |---|---|

@@ -4,7 +4,7 @@ Follows companies' careers sites. Every morning it records every job each compan
 
 It's a portfolio project, built the way a production data pipeline would be, sized for one server: a reusable ETL engine on Postgres, one worker process per stage, a queue with retries and dead letters, and a run log that the site shows in public.
 
-**Status (2026-12-26):** the pipeline runs on the server every morning, following Airbnb (194 open jobs on the first day). The website is built and tested, but not on the server yet; see [the plan](docs/updates/2026-12-25-job-tracker-plan.md).
+**Status (2026-12-26):** the pipeline runs on the server every morning, following Airbnb (194 open jobs on the first day). The website is live at https://jobs.carlcastillo.dev. Accounts and saved searches come next; see [the plan](docs/updates/2026-12-25-job-tracker-plan.md).
 
 ## How it works
 

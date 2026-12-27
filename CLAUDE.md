@@ -1,6 +1,6 @@
 # Job Tracker
 
-Follows companies' careers sites daily, records every job, and shows what appeared and what was taken down. People sign in with Google and save searches. One of four portfolio projects (the portfolio, Past Discounts, the Dividend Tracker, this), each in its own public repository, all on one Hostinger server. The site will be https://jobs.carlcastillo.dev.
+Follows companies' careers sites daily, records every job, and shows what appeared and what was taken down. People sign in with Google and save searches. One of four portfolio projects (the portfolio, Past Discounts, the Dividend Tracker, this), each in its own public repository, all on one Hostinger server. The site is https://jobs.carlcastillo.dev; signing in and saved searches come in phase 5.
 
 **Read [docs/job-tracker.md](docs/job-tracker.md) before changing anything non-trivial.** It's the manual. Plans and results for changes are in [docs/updates/](docs/updates/), one file per change; the current plan is [docs/updates/2026-12-25-job-tracker-plan.md](docs/updates/2026-12-25-job-tracker-plan.md). Decisions are in [docs/adr/](docs/adr/README.md): a change that reverses one needs a new record. To plan a feature, the user runs `/cc-feature`.
 

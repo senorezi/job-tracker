@@ -8,7 +8,7 @@ Status (2026-12-25):
 | 1 (Postgres and the reusable ETL engine) | **Built 2026-12-25.** 49 tests pass. See [Phase 1 results](#phase-1-results). |
 | 2 (the job tracker's stages, with Airbnb) | **Built 2026-12-25.** 134 tests pass; a live run read all 194 of Airbnb's jobs. See [Phase 2 results](#phase-2-results). |
 | 3 (on the server: Postgres, workers, the daily schedule, backups) | **On the server since 2026-12-26** (`0f715bd`), following Airbnb. See [Phase 3 results](#phase-3-results). |
-| 4 (the public website: changes, jobs, companies, pipeline) | **Built on the PC 2026-12-26, not on the server yet.** See [Phase 4 results](#phase-4-results). |
+| 4 (the public website: changes, jobs, companies, pipeline) | **Live since 2026-12-26** (`9c91da9`), at https://jobs.carlcastillo.dev. See [Phase 4 results](#phase-4-results). |
 | 5 (accounts: sign in with Google, saved searches, company requests) | **Not started.** |
 | 6 (your admin: reviewing requests, testing and activating companies) | **Not started.** |
 
@@ -509,7 +509,7 @@ Then Impeccable's `critique` on the shell before, and `audit` and `polish` on th
 
 #### Phase 4 results
 
-**Built on the PC on 2026-12-26.** Nothing is installed on the server. How it works is in the manual, under [The website](../job-tracker.md#the-website-web).
+**Built, and live at https://jobs.carlcastillo.dev, on 2026-12-26.** How it works is in the manual, under [The website](../job-tracker.md#the-website-web).
 
 Different from the plan above:
 - **A search word must start a word of the title.** "engineer" finds "Engineering Manager"; "gine" finds nothing.
@@ -528,7 +528,15 @@ Checked on the PC:
 - In a real browser: searching, sorting, filtering, clearing, losing the connection and trying again, an unknown company, keyboard order, light and dark, and 1280, 390 and 320px wide without sideways scrolling. No console errors.
 - Impeccable's detector found nothing.
 
-Still to see: the website's database rights (CI checks them on the first push, because the PC's role can't create roles), and everything on the server.
+On the server (2026-12-26, 7:23 PM Eastern, `9c91da9`):
+- CI passed on the first push, including the repository's tests with only the website's database rights.
+- The first deploy stopped at the website's tests, before the database: vitest saves a token file, and the `pipeline` account has no home to save it in. `deploy.sh` now gives it a temporary folder. The second deploy passed all 144 and 131 tests.
+- From outside: the four pages and four API routes answer 200, a one-letter search 400, an unknown page 404, and `http` redirects to `https`. No recorded error or server path is in any answer.
+- The role `jobs-web` reads the 194 jobs, and is refused the saved pages and any write.
+- In a real browser, at 1280 and 390px: every page loads its data, with no errors and no sideways scrolling.
+- The other three sites still answer, and no unit has failed.
+
+Still to do: a Cloudflare cache rule for `/api/` on `jobs.carlcastillo.dev` (answers are `cf-cache-status: DYNAMIC` until then). The site works without it.
 
 ### Phase 5: accounts — sign in with Google, saved searches, company requests
 
