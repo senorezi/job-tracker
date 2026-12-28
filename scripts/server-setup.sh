@@ -3,7 +3,7 @@
 # /srv/job-tracker. Run as root:
 #   sudo /srv/job-tracker/scripts/server-setup.sh
 #
-# Installs Postgres, the accounts, the empty database, the settings files, the systemd
+# Installs the accounts, the empty database, the settings files, the systemd
 # units and the website's Caddy file. The tables come with the first scripts/deploy.sh,
 # which also starts the workers and the website.
 set -euo pipefail
@@ -21,26 +21,10 @@ if [ ! -e /etc/caddy/certs/portfolio-origin-key.pem ]; then
   exit 1
 fi
 
-# Postgres, from Ubuntu. The locale makes a new cluster UTF-8 whatever root's own is;
-# needrestart only lists the services it would otherwise restart (the other sites).
-if ! command -v pg_lsclusters >/dev/null; then
-  apt-get update -q
-  LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l \
-    apt-get install -y -q --no-install-recommends postgresql
-fi
-version=$(pg_lsclusters --no-header | awk '$2 == "main" { print $1 }' | sort -V | tail -n 1)
-if [ -z "$version" ]; then
-  echo "Postgres is installed but has no \"main\" cluster: see pg_lsclusters" >&2
+# Postgres comes with the shared base, because two projects use it.
+if ! command -v pg_lsclusters >/dev/null || ! (cd / && runuser -u postgres -- psql --no-psqlrc --quiet --command='SELECT 1' >/dev/null); then
+  echo "Postgres isn't installed or isn't running: run the shared base's setup first" >&2
   exit 1
-fi
-
-# No network port at all: everything on this server uses the local socket.
-local_only=/etc/postgresql/$version/main/conf.d/local-only.conf
-if [ ! -e "$local_only" ]; then
-  printf '%s\n' "# From job-tracker's server-setup.sh: the local socket only, no network port." \
-    "listen_addresses = ''" >"$local_only"
-  chmod 644 "$local_only"
-  systemctl restart "postgresql@$version-main"
 fi
 
 # Accounts without a home or a shell. Postgres lets each in as the role of the same name.

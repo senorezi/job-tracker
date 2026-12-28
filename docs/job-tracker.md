@@ -254,7 +254,7 @@ Then put `postgresql://pipeline:<password>@localhost:5432/jobs` in `pipeline/.en
 
 **Running since 2026-12-26,** following one company, Airbnb.
 
-The pipeline shares one server with the other portfolio projects. The shared base (Caddy's main config, the firewall, swap) is in the `carl-castillo-portfolio` repository's `server/` folder; this repository installs only its own parts. Only the website is reachable from outside, through Caddy.
+The pipeline shares one server with the other portfolio projects. The shared base (Postgres, Caddy's main config, the firewall, swap) is in the `carl-castillo-portfolio` repository's `server/` folder; this repository installs only its own parts. Only the website is reachable from outside, through Caddy.
 
 | What | Where |
 |---|---|

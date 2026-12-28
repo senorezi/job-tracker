@@ -14,4 +14,4 @@ Postgres 18, from Ubuntu's packages, on the same server as the sites. The design
 
 - One more service to run, back up (`pg_dump`, nightly) and upgrade.
 - Tests that touch the database need a real Postgres. They create a throwaway database per test session; CI runs a Postgres service container.
-- Past Discounts and the Dividend Tracker stay on SQLite. They have one writer each, and moving them would be churn, not skill.
+- Past Discounts and the Dividend Tracker stay on SQLite. They have one writer each, and moving them would be churn, not skill. (2026-12-28: Past Discounts has since moved to Postgres, on the same server, so the shared base now installs it. The Dividend Tracker is still on SQLite.)
