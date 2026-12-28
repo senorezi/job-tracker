@@ -13,8 +13,11 @@ WorkingDirectory=/srv/job-tracker/web
 EnvironmentFile=/etc/job-tracker/web.env
 Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3002
-Restart=on-failure
+Restart=always
 RestartSec=5
+# When it's asked to stop, Next.js shuts down cleanly and exits with 143, which systemd
+# would log as a failure on every deploy.
+SuccessExitStatus=143
 MemoryMax=512M
 
 ProtectSystem=strict

@@ -270,7 +270,7 @@ The website's parts:
 
 | What | Where |
 |---|---|
-| Website | `job-tracker-web.service`: `next start` on `127.0.0.1:3002`, as `jobs-web`, at most 512 MB, with nothing on disk writable |
+| Website | `job-tracker-web.service`: `next start` on `127.0.0.1:3002`, as `jobs-web`, at most 512 MB, with nothing on disk writable. In its log, "Failed with result" means a real crash (a normal stop exits with 143, which the unit counts as clean), and systemd starts it again after 5 seconds |
 | Address | `deploy/job-tracker.caddy`, installed to `/etc/caddy/sites/` |
 | Database rights | Role `jobs-web`: reads what the pipeline collected, and writes only accounts, sessions, saved searches and company requests. `scripts/web-grants.sql`, applied by every deploy, lists each table and column. |
 | Settings | `/etc/job-tracker/web.env`: `JOBS_DATABASE_URL`, `SITE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OWNER_EMAIL`, and `SIGN_IN_SECRET`, which setup makes up. See [Accounts](#accounts). |
